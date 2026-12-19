@@ -552,9 +552,7 @@
         exposure="1.08"
         camera-orbit="38deg 72deg 2.8m"
         style="padding-top:52px;"
-      >
-        <button slot="ar-button" style="display:none;"></button>
-      </model-viewer>
+      ></model-viewer>
 
       <div class="ar-surface-dock">
         <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; justify-content:center;">
@@ -563,12 +561,13 @@
         </div>
 
         <div class="ar-launch-row">
+          <a id="iosQuickLookLink" rel="ar" href="models/phao_105mm.usdz" class="btn-ar-big" style="display:none;">
+            <img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='22' viewBox='0 0 24 24' fill='none' stroke='%23ffffff' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 2L2 7l10 5 10-5-10-5z'/%3E%3Cpath d='M2 17l10 5 10-5'/%3E%3Cpath d='M2 12l10 5 10-5'/%3E%3C/svg%3E" alt="AR" width="22" height="22" />
+            <span>📱 ĐẶT PHÁO LÊN MẶT PHẲNG THẬT (iOS AR)</span>
+          </a>
           <button id="btnActivateSurfaceAR" class="btn-ar-big">
             📱 ĐẶT PHÁO LÊN MẶT PHẲNG THẬT (AR)
           </button>
-          <a id="iosQuickLookLink" rel="ar" href="models/phao_105mm.usdz" style="display:none;">
-            <img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="AR" width="1" height="1" />
-          </a>
         </div>
 
         <div class="ar-surface-guide">
@@ -1761,7 +1760,15 @@
         mv.setAttribute('ios-src', usdz);
       }
       const ql = document.getElementById('iosQuickLookLink');
-      if (ql) ql.setAttribute('href', usdz);
+      const btnAct = document.getElementById('btnActivateSurfaceAR');
+      const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+      if (ql) {
+        ql.setAttribute('href', usdz);
+        ql.style.display = isIOS ? 'inline-flex' : 'none';
+      }
+      if (btnAct) {
+        btnAct.style.display = isIOS ? 'none' : 'inline-flex';
+      }
       document.getElementById('arTitle').textContent = `AR • ${getArtifact(ar.item).name}`;
       document.getElementById('btnARSwitchItem').textContent = is155 ? '⇄ Đổi sang Pháo 105mm' : '⇄ Đổi sang Trọng pháo 155mm';
     }
