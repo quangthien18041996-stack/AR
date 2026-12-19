@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Bảo Tàng Số 3D — Chiến Dịch Điện Biên Phủ (1954) | Tham Quan &amp; AR</title>
+  <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/3.5.0/model-viewer.min.js"></script>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     :root {
@@ -220,7 +221,56 @@
     }
 
     /* ==================== VIEW 3: AR EXPERIENCE (CÁCH 2) ==================== */
-    #viewAR { position: relative; background: #000; }
+    #viewAR { position: relative; background: #090e17; }
+    .ar-mode-switch {
+      display: inline-flex; background: rgba(11,17,29,0.88); backdrop-filter: blur(8px);
+      border: 1px solid rgba(255,255,255,0.18); border-radius: 999px; padding: 3px; gap: 3px;
+    }
+    .ar-mode-switch button {
+      border: none; background: transparent; color: #cbd5e1;
+      padding: 6px 12px; border-radius: 999px; font-size: 12px; font-weight: 700;
+      cursor: pointer; font-family: inherit; transition: 0.15s;
+    }
+    .ar-mode-switch button.active {
+      background: linear-gradient(135deg, #0284c7, #38bdf8); color: #fff;
+    }
+
+    /* Mode A: True Surface AR (Quick Look / Scene Viewer / WebXR) */
+    #arSurfaceStage {
+      position: absolute; inset: 0; z-index: 5;
+      display: flex; flex-direction: column;
+      background: radial-gradient(circle at 50% 42%, #1b283d 0%, #0b111b 75%);
+    }
+    #arModelViewer {
+      width: 100%; flex: 1; min-height: 0; background: transparent;
+      --poster-color: transparent;
+    }
+    .ar-surface-dock {
+      padding: 14px 16px 18px;
+      background: rgba(11, 17, 29, 0.92); backdrop-filter: blur(12px);
+      border-top: 1px solid rgba(56, 189, 248, 0.35);
+      display: flex; flex-direction: column; align-items: center; gap: 10px;
+    }
+    .ar-launch-row {
+      display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; width: min(560px, 100%);
+    }
+    .btn-ar-big {
+      flex: 1; min-width: 220px; padding: 12px 18px; font-size: 14px; font-weight: 800;
+      border-radius: 12px; border: 1.5px solid #7dd3fc;
+      background: linear-gradient(135deg, #0284c7, #0ea5e9, #10b981);
+      color: #fff; cursor: pointer; text-decoration: none;
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      box-shadow: 0 4px 20px rgba(14, 165, 233, 0.45);
+      font-family: inherit;
+    }
+    .btn-ar-big:active { transform: scale(0.98); }
+    .ar-surface-guide {
+      font-size: 12px; color: #bae6fd; text-align: center; line-height: 1.48; max-width: 560px;
+    }
+    .ar-surface-guide strong { color: #fde047; }
+
+    /* Mode B: Live Camera Fire AR */
+    #arCameraStage { position: absolute; inset: 0; z-index: 4; display: none; }
     #arVideo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 1; }
     #arFallbackBg {
       position: absolute; inset: 0; z-index: 1; display: none;
@@ -233,7 +283,7 @@
     }
     #arGlCanvas { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 2; touch-action: none; }
     .ar-top-bar {
-      position: absolute; top: 12px; left: 12px; right: 12px; z-index: 10;
+      position: absolute; top: 12px; left: 12px; right: 12px; z-index: 20;
       display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
       pointer-events: none;
     }
@@ -470,45 +520,94 @@
   </section>
 
   <!-- =======================================================================
-       VIEW 3: TRẢI NGHIỆM AR TRÊN ĐIỆN THOẠI / CAMERA (CÁCH 2)
+       VIEW 3: TRẢI NGHIỆM AR MẶT PHẲNG THẬT & CAMERA KHAI HỎA (CÁCH 2)
   ======================================================================== -->
   <section id="viewAR" class="view">
-    <video id="arVideo" autoplay playsinline webkit-playsinline muted></video>
-    <div id="arFallbackBg"></div>
-    <canvas id="arGlCanvas"></canvas>
-
     <div class="ar-top-bar">
-      <button id="btnARBack" class="btn" style="background:rgba(11,17,29,0.82);backdrop-filter:blur(8px);">← Quay lại Bảo tàng</button>
-      <div class="ar-pill"><span class="ar-dot" id="arDot"></span><span id="arTitle">AR • Lựu pháo 105mm M2A1</span></div>
-      <div style="display:flex; gap:6px;">
-        <button id="btnARSwitchCam" class="btn" style="background:rgba(11,17,29,0.82);backdrop-filter:blur(8px);">🔄 Cam Sau</button>
+      <button id="btnARBack" class="btn" style="background:rgba(11,17,29,0.86);backdrop-filter:blur(8px);">← Bảo tàng</button>
+      <div class="ar-mode-switch">
+        <button id="tabARSurface" class="active">🌟 AR Mặt phẳng thật</button>
+        <button id="tabARCamera">🔥 AR Khai hỏa</button>
+      </div>
+      <div id="arCamTopBtns" style="display:none; gap:6px;">
+        <button id="btnARSwitchCam" class="btn" style="background:rgba(11,17,29,0.86);">🔄 Cam Sau</button>
         <button id="btnARSnap" class="btn btn-primary">📸 Chụp AR</button>
       </div>
     </div>
 
-    <div class="ar-status-banner" id="arStatusBanner" style="display:none;">
-      <span id="arStatusText">Đang khởi động camera AR...</span>
-      <button id="btnARResumePlay" class="btn btn-primary" style="padding:4px 10px;font-size:11.5px;display:none;">▶️ Chạm để hiện Camera</button>
-      <button id="btnAREnableDemo" class="btn btn-gold" style="padding:4px 10px;font-size:11.5px;display:none;">Bật nền mô phỏng</button>
+    <!-- MODE A: TRUE SURFACE-LOCKED AR (APPLE AR QUICK LOOK / ANDROID SCENE VIEWER / WEBXR) -->
+    <div id="arSurfaceStage">
+      <model-viewer
+        id="arModelViewer"
+        src="models/phao_105mm.glb"
+        ios-src="models/phao_105mm.usdz"
+        alt="Mô hình 3D khí tài Chiến dịch Điện Biên Phủ"
+        ar
+        ar-modes="webxr scene-viewer quick-look"
+        ar-placement="floor"
+        ar-scale="auto"
+        camera-controls
+        auto-rotate
+        shadow-intensity="1.2"
+        exposure="1.08"
+        camera-orbit="38deg 72deg 2.8m"
+        style="padding-top:52px;"
+      >
+        <button slot="ar-button" style="display:none;"></button>
+      </model-viewer>
+
+      <div class="ar-surface-dock">
+        <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; justify-content:center;">
+          <span class="ar-pill" style="font-size:12px;"><span class="ar-dot" id="arSurfaceDot"></span><span id="arTitle">AR • Lựu pháo 105mm M2A1</span></span>
+          <button id="btnARSwitchItem" class="btn" style="padding:5px 10px;font-size:11.5px;">⇄ Đổi sang Trọng pháo 155mm</button>
+        </div>
+
+        <div class="ar-launch-row">
+          <button id="btnActivateSurfaceAR" class="btn-ar-big">
+            📱 ĐẶT PHÁO LÊN MẶT PHẲNG THẬT (AR)
+          </button>
+          <a id="iosQuickLookLink" rel="ar" href="models/phao_105mm.usdz" style="display:none;">
+            <img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="AR" width="1" height="1" />
+          </a>
+        </div>
+
+        <div class="ar-surface-guide">
+          <strong>Hướng dẫn đi quanh vật thể:</strong> Nhấn nút trên → Đưa camera vào <strong>mặt bàn hoặc sàn nhà</strong> để cố định khẩu pháo → <strong>Cầm điện thoại đi vòng 360° xung quanh</strong> để xem mọi góc!
+          <br/><span style="color:#94a3b8;font-size:11px;">(Trên iPhone: mở bằng <strong>Safari</strong> để dùng Apple AR Quick Look; trên Android: mở bằng <strong>Chrome</strong>.)</span>
+        </div>
+      </div>
     </div>
 
-    <div class="ar-bottom-panel">
-      <div class="ar-sliders">
-        <div class="slider-row">
-          <div class="slider-head"><span>Kích thước AR</span><span id="valARScale">100%</span></div>
-          <input id="slARScale" type="range" min="35" max="200" step="1" value="100" />
-        </div>
-        <div class="slider-row">
-          <div class="slider-head"><span>Góc tầm nòng pháo</span><span id="valARElev">+18°</span></div>
-          <input id="slARElev" type="range" min="-5" max="63" step="0.5" value="18" />
-        </div>
+    <!-- MODE B: LIVE CAMERA FIRE AR (WEBGL OVERLAY + RECOIL + SOUND) -->
+    <div id="arCameraStage">
+      <video id="arVideo" autoplay playsinline webkit-playsinline muted></video>
+      <div id="arFallbackBg"></div>
+      <canvas id="arGlCanvas"></canvas>
+
+      <div class="ar-status-banner" id="arStatusBanner" style="display:none;">
+        <span id="arStatusText">Đang khởi động camera AR...</span>
+        <button id="btnARResumePlay" class="btn btn-primary" style="padding:4px 10px;font-size:11.5px;display:none;">▶️ Chạm để hiện Camera</button>
+        <button id="btnAREnableDemo" class="btn btn-gold" style="padding:4px 10px;font-size:11.5px;display:none;">Bật nền mô phỏng</button>
       </div>
-      <div class="ar-actions">
-        <button id="btnARFire" class="btn btn-fire" style="padding:8px 18px;font-size:13px;">🔥 KHAI HỎA AR</button>
-        <button id="btnARReset" class="btn">🎯 Đặt lại vị trí</button>
-        <button id="btnARTo3D" class="btn">🎮 Sang chế độ 3D</button>
+
+      <div class="ar-bottom-panel">
+        <div class="ar-sliders">
+          <div class="slider-row">
+            <div class="slider-head"><span>Kích thước AR</span><span id="valARScale">100%</span></div>
+            <input id="slARScale" type="range" min="35" max="200" step="1" value="100" />
+          </div>
+          <div class="slider-row">
+            <div class="slider-head"><span>Góc tầm nòng pháo</span><span id="valARElev">+18°</span></div>
+            <input id="slARElev" type="range" min="-5" max="63" step="0.5" value="18" />
+          </div>
+        </div>
+        <div class="ar-actions">
+          <button id="btnARFire" class="btn btn-fire" style="padding:8px 18px;font-size:13px;">🔥 KHAI HỎA AR</button>
+          <button id="btnARReset" class="btn">🎯 Đặt lại</button>
+          <button id="btnARTo3D" class="btn">🎮 Sang 3D</button>
+        </div>
+        <div class="ar-hint">👆 1 ngón kéo: Xoay 360° &nbsp;•&nbsp; 🤏 2 ngón: Phóng to/nhỏ</div>
       </div>
-      <div class="ar-hint">👆 1 ngón kéo: Xoay khí tài 360° &nbsp;•&nbsp; 🤏 2 ngón chụm/mở: Phóng to/nhỏ ngay trong không gian thật</div>
     </div>
   </section>
 
@@ -1634,7 +1733,38 @@
     const arFallbackBg = document.getElementById('arFallbackBg');
     const arGlCanvas = document.getElementById('arGlCanvas');
     const arR = createRenderer(arGlCanvas, true);
-    const ar = { item:'m105', stream:null, facingMode:'environment', yaw:0.65, pitch:0.34, scale:1.0, elevDeg:18, recoil:0, rvel:0, flash:0, smokes:[], muz:{muzzleWorld:[0,1.5,2.2],dirWorld:[0,0.3,0.95]} };
+    const ar = { item:'m105', subMode:'surface', stream:null, facingMode:'environment', yaw:0.65, pitch:0.34, scale:1.0, elevDeg:18, recoil:0, rvel:0, flash:0, smokes:[], muz:{muzzleWorld:[0,1.5,2.2],dirWorld:[0,0.3,0.95]} };
+
+    function setARSubMode(mode) {
+      ar.subMode = mode;
+      const isSurf = mode === 'surface';
+      document.getElementById('tabARSurface').classList.toggle('active', isSurf);
+      document.getElementById('tabARCamera').classList.toggle('active', !isSurf);
+      document.getElementById('arSurfaceStage').style.display = isSurf ? 'flex' : 'none';
+      document.getElementById('arCameraStage').style.display = isSurf ? 'none' : 'block';
+      document.getElementById('arCamTopBtns').style.display = isSurf ? 'none' : 'flex';
+      if (isSurf) {
+        stopARCamera();
+      } else {
+        resizeAR();
+        startARCamera();
+      }
+    }
+
+    function syncARModels() {
+      const is155 = ar.item === 'm155';
+      const glb = is155 ? 'models/trong_phao_155mm.glb' : 'models/phao_105mm.glb';
+      const usdz = is155 ? 'models/trong_phao_155mm.usdz' : 'models/phao_105mm.usdz';
+      const mv = document.getElementById('arModelViewer');
+      if (mv) {
+        mv.setAttribute('src', glb);
+        mv.setAttribute('ios-src', usdz);
+      }
+      const ql = document.getElementById('iosQuickLookLink');
+      if (ql) ql.setAttribute('href', usdz);
+      document.getElementById('arTitle').textContent = `AR • ${getArtifact(ar.item).name}`;
+      document.getElementById('btnARSwitchItem').textContent = is155 ? '⇄ Đổi sang Pháo 105mm' : '⇄ Đổi sang Trọng pháo 155mm';
+    }
 
     function resizeAR() {
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -1683,7 +1813,7 @@
       const txt = document.getElementById('arStatusText');
       const btnPlay = document.getElementById('btnARResumePlay');
       const btnD = document.getElementById('btnAREnableDemo');
-      const dot = document.getElementById('arDot');
+      const dot = document.getElementById('arSurfaceDot');
       const btnSw = document.getElementById('btnARSwitchCam');
 
       btnSw.textContent = ar.facingMode === 'user' ? '🔄 Cam Trước' : '🔄 Cam Sau';
@@ -1733,11 +1863,12 @@
     }
     function openAR(itemId) {
       ar.item = itemId==='m155'?'m155':'m105';
-      document.getElementById('arTitle').textContent = `AR • ${getArtifact(ar.item).name}`;
       ar.yaw=0.65; ar.pitch=0.34; ar.scale=1.0; ar.elevDeg=18;
       document.getElementById('slARScale').value=100; document.getElementById('valARScale').textContent='100%';
       document.getElementById('slARElev').value=18; document.getElementById('valARElev').textContent='+18°';
-      switchView('ar'); startARCamera();
+      syncARModels();
+      switchView('ar');
+      setARSubMode('surface');
     }
     function fireAR() {
       ar.rvel = ar.item==='m155'?6.2:5.4; ar.flash=1; playCannonBoom(ar.item==='m155',true);
@@ -1942,8 +2073,8 @@
         }
       }
 
-      // ---- 3. AR MODE ----
-      if (activeView === 'ar' && arR) {
+      // ---- 3. AR MODE (ONLY RENDER WEBGL OVERLAY IN CAMERA FIRE TAB) ----
+      if (activeView === 'ar' && ar.subMode === 'camera' && arR) {
         [ar.recoil, ar.rvel] = updateRec(ar.recoil, ar.rvel, ar.item==='m155'?0.92:0.68);
         ar.flash = Math.max(0, ar.flash - dt * 8.0);
         for (let i=ar.smokes.length-1;i>=0;i--) { const s=ar.smokes[i]; s.x+=s.vx*dt; s.y+=s.vy*dt; s.z+=s.vz*dt; s.vx*=0.94; s.vy=s.vy*0.94+0.25*dt; s.vz*=0.94; s.r+=dt*0.5; s.life-=dt*0.75; if (s.life<=0) ar.smokes.splice(i,1); }
@@ -2020,6 +2151,29 @@
 
     // AR buttons
     document.getElementById('btnARBack').addEventListener('click', () => switchView('museum'));
+    document.getElementById('tabARSurface').addEventListener('click', () => setARSubMode('surface'));
+    document.getElementById('tabARCamera').addEventListener('click', () => setARSubMode('camera'));
+    document.getElementById('btnARSwitchItem').addEventListener('click', () => {
+      ar.item = ar.item === 'm155' ? 'm105' : 'm155';
+      syncARModels();
+    });
+    document.getElementById('btnActivateSurfaceAR').addEventListener('click', () => {
+      const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+      const mv = document.getElementById('arModelViewer');
+      const ql = document.getElementById('iosQuickLookLink');
+      if (isIOS && ql) {
+        ql.click();
+        return;
+      }
+      if (mv && typeof mv.activateAR === 'function' && mv.canActivateAR) {
+        mv.activateAR();
+        return;
+      }
+      if (mv && typeof mv.activateAR === 'function') {
+        try { mv.activateAR(); return; } catch (_) {}
+      }
+      openQRModal(ar.item);
+    });
     document.getElementById('btnARTo3D').addEventListener('click', () => openStudio(ar.item));
     document.getElementById('btnARFire').addEventListener('click', fireAR);
     document.getElementById('btnARReset').addEventListener('click', () => {
@@ -2033,7 +2187,8 @@
     });
     document.getElementById('btnAREnableDemo').addEventListener('click', () => {
       arVideo.style.display='none'; arFallbackBg.style.display='block';
-      document.getElementById('arStatusBanner').style.display='none'; document.getElementById('arDot').style.background='#38bdf8';
+      document.getElementById('arStatusBanner').style.display='none';
+      const dot = document.getElementById('arSurfaceDot'); if (dot) dot.style.background='#38bdf8';
     });
     document.getElementById('slARScale').addEventListener('input', e => { ar.scale=+e.target.value/100; document.getElementById('valARScale').textContent=`${e.target.value}%`; });
     document.getElementById('slARElev').addEventListener('input', e => { ar.elevDeg=+e.target.value; document.getElementById('valARElev').textContent=`${ar.elevDeg>=0?'+':''}${ar.elevDeg}°`; });
