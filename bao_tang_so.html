@@ -473,7 +473,7 @@
        VIEW 3: TRẢI NGHIỆM AR TRÊN ĐIỆN THOẠI / CAMERA (CÁCH 2)
   ======================================================================== -->
   <section id="viewAR" class="view">
-    <video id="arVideo" autoplay playsinline muted></video>
+    <video id="arVideo" autoplay playsinline webkit-playsinline muted></video>
     <div id="arFallbackBg"></div>
     <canvas id="arGlCanvas"></canvas>
 
@@ -481,14 +481,15 @@
       <button id="btnARBack" class="btn" style="background:rgba(11,17,29,0.82);backdrop-filter:blur(8px);">← Quay lại Bảo tàng</button>
       <div class="ar-pill"><span class="ar-dot" id="arDot"></span><span id="arTitle">AR • Lựu pháo 105mm M2A1</span></div>
       <div style="display:flex; gap:6px;">
-        <button id="btnARSwitchCam" class="btn" style="background:rgba(11,17,29,0.82);backdrop-filter:blur(8px);">🔄 Đổi Cam</button>
+        <button id="btnARSwitchCam" class="btn" style="background:rgba(11,17,29,0.82);backdrop-filter:blur(8px);">🔄 Cam Sau</button>
         <button id="btnARSnap" class="btn btn-primary">📸 Chụp AR</button>
       </div>
     </div>
 
     <div class="ar-status-banner" id="arStatusBanner" style="display:none;">
       <span id="arStatusText">Đang khởi động camera AR...</span>
-      <button id="btnAREnableDemo" class="btn btn-gold" style="padding:4px 10px;font-size:11.5px;display:none;">Bật nền mô phỏng bàn học</button>
+      <button id="btnARResumePlay" class="btn btn-primary" style="padding:4px 10px;font-size:11.5px;display:none;">▶️ Chạm để hiện Camera</button>
+      <button id="btnAREnableDemo" class="btn btn-gold" style="padding:4px 10px;font-size:11.5px;display:none;">Bật nền mô phỏng</button>
     </div>
 
     <div class="ar-bottom-panel">
@@ -1640,19 +1641,94 @@
       arGlCanvas.width = window.innerWidth * dpr; arGlCanvas.height = window.innerHeight * dpr;
       arR?.gl.viewport(0, 0, arGlCanvas.width, arGlCanvas.height);
     }
-    function stopARCamera() { if (ar.stream) { ar.stream.getTracks().forEach(t=>t.stop()); ar.stream=null; } arVideo.srcObject=null; }
-    async function startARCamera() {
-      stopARCamera();
-      const ban=document.getElementById('arStatusBanner'), txt=document.getElementById('arStatusText'), btnD=document.getElementById('btnAREnableDemo'), dot=document.getElementById('arDot');
-      arFallbackBg.style.display='none'; arVideo.style.display='block'; ban.style.display='flex'; btnD.style.display='none';
-      txt.textContent = 'Đang xin quyền mở Camera AR...';
-      if (!navigator.mediaDevices?.getUserMedia) { txt.textContent='Thiết bị chưa hỗ trợ Camera (cần HTTPS trên điện thoại).'; btnD.style.display='inline-flex'; dot.style.background='#f59e0b'; return; }
+    function stopARCamera() {
+      if (ar.stream) {
+        ar.stream.getTracks().forEach(t => { try { t.stop(); } catch (_) {} });
+        ar.stream = null;
+      }
+      arVideo.srcObject = null;
+    }
+
+    async function acquireStream(facing) {
+      const tries = [
+        { video: { facingMode: { exact: facing } }, audio: false },
+        { video: { facingMode: { ideal: facing } }, audio: false },
+        { video: true, audio: false }
+      ];
+      let lastErr = null;
+      for (const constraints of tries) {
+        try {
+          return await navigator.mediaDevices.getUserMedia(constraints);
+        } catch (err) {
+          lastErr = err;
+        }
+      }
+      // Last resort: enumerate video devices and pick by label/index
       try {
-        const s = await navigator.mediaDevices.getUserMedia({ video:{ facingMode:{ideal:ar.facingMode}, width:{ideal:1280}, height:{ideal:720} }, audio:false });
-        ar.stream=s; arVideo.srcObject=s; await arVideo.play(); ban.style.display='none'; dot.style.background='#10b981';
+        const devs = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput');
+        if (devs.length > 0) {
+          const wantFront = facing === 'user';
+          const pick = devs.find(d => wantFront ? /front|user|trước/i.test(d.label) : /back|rear|environment|sau/i.test(d.label))
+            || (wantFront ? devs[0] : devs[devs.length - 1]);
+          return await navigator.mediaDevices.getUserMedia({ video: { deviceId: { exact: pick.deviceId } }, audio: false });
+        }
+      } catch (err2) { lastErr = err2; }
+      throw lastErr || new Error('Camera unavailable');
+    }
+
+    async function startARCamera() {
+      const hadStream = !!ar.stream;
+      stopARCamera();
+      const ban = document.getElementById('arStatusBanner');
+      const txt = document.getElementById('arStatusText');
+      const btnPlay = document.getElementById('btnARResumePlay');
+      const btnD = document.getElementById('btnAREnableDemo');
+      const dot = document.getElementById('arDot');
+      const btnSw = document.getElementById('btnARSwitchCam');
+
+      btnSw.textContent = ar.facingMode === 'user' ? '🔄 Cam Trước' : '🔄 Cam Sau';
+      arVideo.style.transform = ar.facingMode === 'user' ? 'scaleX(-1)' : 'none';
+      arVideo.muted = true;
+      arVideo.playsInline = true;
+      arVideo.setAttribute('playsinline', '');
+      arVideo.setAttribute('webkit-playsinline', '');
+      arVideo.setAttribute('autoplay', '');
+
+      arFallbackBg.style.display = 'none';
+      arVideo.style.display = 'block';
+      ban.style.display = 'flex';
+      btnPlay.style.display = 'none';
+      btnD.style.display = 'none';
+      txt.textContent = ar.facingMode === 'user' ? 'Đang mở Camera trước...' : 'Đang mở Camera sau...';
+
+      if (!navigator.mediaDevices?.getUserMedia) {
+        txt.textContent = 'Trình duyệt này chưa hỗ trợ Camera AR. Hãy mở bằng Safari / Chrome!';
+        btnD.style.display = 'inline-flex';
+        dot.style.background = '#f59e0b';
+        return;
+      }
+
+      // iOS needs a short pause after stopping tracks before opening the other lens
+      if (hadStream) await new Promise(r => setTimeout(r, 220));
+
+      try {
+        const s = await acquireStream(ar.facingMode);
+        ar.stream = s;
+        arVideo.srcObject = s;
+        try {
+          await arVideo.play();
+          ban.style.display = 'none';
+          dot.style.background = '#10b981';
+        } catch (playErr) {
+          // Camera is live, iOS just needs 1 user tap to start video playback
+          txt.textContent = 'Camera đã bật! Chạm nút bên cạnh để hiển thị hình ảnh:';
+          btnPlay.style.display = 'inline-flex';
+          dot.style.background = '#10b981';
+        }
       } catch (e) {
-        txt.textContent = 'Không mở được Camera (file offline hoặc chưa cấp quyền). Bật nền mô phỏng bàn học để xem ngay!';
-        btnD.style.display='inline-flex'; dot.style.background='#f59e0b';
+        txt.textContent = `Không mở được ${ar.facingMode === 'user' ? 'Camera trước' : 'Camera sau'} (${e.name || 'Lỗi'}). Nếu đang dùng Zalo, hãy chọn ••• → Mở bằng Safari.`;
+        btnD.style.display = 'inline-flex';
+        dot.style.background = '#f59e0b';
       }
     }
     function openAR(itemId) {
@@ -1691,7 +1767,10 @@
       if (ar.stream && arVideo.videoWidth>0) {
         const sc=Math.max(c.width/arVideo.videoWidth, c.height/arVideo.videoHeight);
         const dw=arVideo.videoWidth*sc, dh=arVideo.videoHeight*sc;
+        ctx.save();
+        if (ar.facingMode === 'user') { ctx.translate(c.width, 0); ctx.scale(-1, 1); }
         ctx.drawImage(arVideo,(c.width-dw)/2,(c.height-dh)/2,dw,dh);
+        ctx.restore();
       } else { const g=ctx.createLinearGradient(0,0,0,c.height); g.addColorStop(0,'#182234'); g.addColorStop(1,'#3b2e1e'); ctx.fillStyle=g; ctx.fillRect(0,0,c.width,c.height); }
       ctx.drawImage(arGlCanvas,0,0);
       ctx.fillStyle='rgba(10,16,28,0.78)'; ctx.fillRect(16,c.height-54,440,38);
@@ -1949,6 +2028,9 @@
       document.getElementById('slARElev').value=18; document.getElementById('valARElev').textContent='+18°';
     });
     document.getElementById('btnARSwitchCam').addEventListener('click', () => { ar.facingMode=ar.facingMode==='environment'?'user':'environment'; startARCamera(); });
+    document.getElementById('btnARResumePlay').addEventListener('click', async () => {
+      try { await arVideo.play(); document.getElementById('arStatusBanner').style.display='none'; } catch (_) { startARCamera(); }
+    });
     document.getElementById('btnAREnableDemo').addEventListener('click', () => {
       arVideo.style.display='none'; arFallbackBg.style.display='block';
       document.getElementById('arStatusBanner').style.display='none'; document.getElementById('arDot').style.background='#38bdf8';
