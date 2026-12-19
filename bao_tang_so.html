@@ -1,0 +1,1969 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Bảo Tàng Số 3D — Chiến Dịch Điện Biên Phủ (1954) | Tham Quan &amp; AR</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg: #090e17;
+      --bg-card: #121a29;
+      --bg-card-2: #182336;
+      --border: #263650;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --gold: #f59e0b;
+      --emerald: #10b981;
+      --sky: #38bdf8;
+      --red: #dc2626;
+    }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      background: var(--bg); color: var(--text);
+      font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, Arial, sans-serif;
+      font-size: 13.5px;
+    }
+
+    .view { display: none; width: 100%; height: 100%; flex-direction: column; position: relative; }
+    .view.active { display: flex; }
+
+    /* Shared Buttons */
+    .btn {
+      background: rgba(24, 35, 54, 0.9); color: var(--text);
+      border: 1px solid var(--border); border-radius: 8px;
+      padding: 6px 12px; font-size: 12.5px; font-weight: 600;
+      cursor: pointer; transition: all 0.15s ease;
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      font-family: inherit; white-space: nowrap;
+    }
+    .btn:hover { background: #23334e; border-color: #46608a; }
+    .btn.active { background: var(--emerald); border-color: var(--emerald); color: #fff; }
+    .btn-primary { background: linear-gradient(135deg, #059669, #10b981); border-color: #10b981; color: #fff; }
+    .btn-ar { background: linear-gradient(135deg, #0284c7, #38bdf8); border-color: #38bdf8; color: #fff; }
+    .btn-fire { background: linear-gradient(135deg, #dc2626, #ea580c); border-color: #f97316; color: #fff; font-weight: 700; }
+    .btn-gold { background: linear-gradient(135deg, #b45309, #f59e0b); border-color: #f59e0b; color: #fff; }
+
+    /* ==================== VIEW 1: 3D WALKABLE MUSEUM ==================== */
+    #viewMuseum { background: #070b12; }
+    .museum-top {
+      position: absolute; top: 10px; left: 12px; right: 12px; z-index: 20;
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      flex-wrap: wrap; pointer-events: none;
+    }
+    .museum-top > * { pointer-events: auto; }
+    .museum-badge {
+      display: flex; align-items: center; gap: 10px;
+      background: rgba(12, 18, 30, 0.84); backdrop-filter: blur(8px);
+      border: 1px solid rgba(245, 158, 11, 0.38); border-radius: 10px;
+      padding: 7px 12px; box-shadow: 0 4px 16px rgba(0,0,0,0.4);
+    }
+    .star-icon {
+      width: 32px; height: 32px; border-radius: 7px;
+      background: linear-gradient(135deg, #b91c1c, #dc2626);
+      border: 1.5px solid #fbbf24; color: #fde047;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 17px; flex-shrink: 0;
+    }
+    .badge-title { font-weight: 800; font-size: 13.5px; color: #fff; }
+    .badge-loc { font-size: 11.5px; color: #fcd34d; font-weight: 600; margin-top: 1px; }
+
+    .nav-bar {
+      display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+      background: rgba(12, 18, 30, 0.84); backdrop-filter: blur(8px);
+      border: 1px solid var(--border); border-radius: 10px; padding: 5px 8px;
+    }
+    .nav-bar .btn { padding: 5px 10px; font-size: 12px; }
+
+    #museumCanvasWrap {
+      position: relative; width: 100%; height: 100%;
+      cursor: grab; user-select: none; touch-action: none;
+    }
+    #museumCanvasWrap:active { cursor: grabbing; }
+    #museumCanvasWrap canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+    #museumHudCanvas { pointer-events: none; }
+
+    /* Minimap */
+    .minimap-box {
+      position: absolute; top: 68px; right: 14px; z-index: 18;
+      background: rgba(10, 16, 28, 0.84); backdrop-filter: blur(8px);
+      border: 1px solid var(--border); border-radius: 10px;
+      padding: 8px; display: flex; flex-direction: column; align-items: center; gap: 4px;
+      box-shadow: 0 6px 20px rgba(0,0,0,0.45);
+    }
+    .minimap-title { font-size: 10.5px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.6px; }
+    #minimapCanvas { display: block; border-radius: 6px; background: #070b12; border: 1px solid #1e2c44; }
+
+    /* Proximity Exhibit Card (Slides up when near an exhibit) */
+    .exhibit-dock {
+      position: absolute; bottom: 16px; left: 50%; transform: translateX(-50%) translateY(130%);
+      z-index: 25; width: min(560px, calc(100% - 24px));
+      background: rgba(13, 21, 35, 0.92); backdrop-filter: blur(12px);
+      border: 1.5px solid rgba(245, 158, 11, 0.55); border-radius: 14px;
+      padding: 14px 16px; box-shadow: 0 14px 40px rgba(0,0,0,0.65);
+      transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+      display: flex; flex-direction: column; gap: 10px;
+    }
+    .exhibit-dock.visible { transform: translateX(-50%) translateY(0); }
+    .dock-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .dock-code { font-size: 10.5px; font-weight: 700; color: var(--gold); letter-spacing: 0.5px; }
+    .dock-name { font-size: 16px; font-weight: 800; color: #fff; }
+    .dock-desc { font-size: 12px; color: #cbd5e1; line-height: 1.45; }
+    .dock-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    @media (max-width: 520px) { .dock-actions { grid-template-columns: 1fr; } }
+
+    /* Walk Controls Hint & On-screen D-Pad */
+    .walk-hint {
+      position: absolute; bottom: 14px; left: 14px; z-index: 18;
+      background: rgba(10, 16, 28, 0.82); backdrop-filter: blur(6px);
+      border: 1px solid var(--border); border-radius: 9px;
+      padding: 7px 12px; font-size: 11.5px; color: var(--muted);
+      display: flex; flex-direction: column; gap: 2px; pointer-events: none;
+    }
+    .walk-hint strong { color: #f8fafc; }
+
+    .dpad {
+      position: absolute; bottom: 14px; right: 14px; z-index: 18;
+      display: grid; grid-template-columns: 42px 42px 42px; grid-template-rows: 42px 42px;
+      gap: 4px;
+    }
+    .dpad-btn {
+      background: rgba(18, 28, 45, 0.84); border: 1px solid var(--border);
+      border-radius: 8px; color: #fff; font-size: 16px; font-weight: 700;
+      cursor: pointer; user-select: none; touch-action: none;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .dpad-btn:active { background: var(--emerald); border-color: var(--emerald); }
+
+    @media (max-width: 720px) {
+      .walk-hint { display: none; }
+      .minimap-box { top: auto; bottom: 112px; right: 10px; }
+    }
+
+    /* ==================== VIEW 2: 3D STUDIO (CÁCH 1) ==================== */
+    .studio-header {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 10px; padding: 8px 14px;
+      background: var(--bg-card); border-bottom: 1px solid var(--border);
+      flex-shrink: 0; flex-wrap: wrap; z-index: 15;
+    }
+    .studio-main { display: flex; flex: 1; min-height: 0; overflow: hidden; }
+    .viewport-wrap {
+      flex: 1; position: relative; min-width: 0; min-height: 0;
+      cursor: grab; user-select: none; touch-action: none;
+    }
+    .viewport-wrap:active { cursor: grabbing; }
+    .viewport-wrap canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+    #hudCanvas { pointer-events: none; }
+
+    .hud-box-tl {
+      position: absolute; top: 12px; left: 12px;
+      background: rgba(15, 23, 42, 0.86); backdrop-filter: blur(6px);
+      border: 1px solid var(--border); border-radius: 8px;
+      padding: 8px 12px; font-size: 11.5px; pointer-events: none;
+      display: flex; flex-direction: column; gap: 3px; min-width: 215px;
+    }
+    .hud-row { display: flex; justify-content: space-between; gap: 12px; }
+    .hud-label { color: var(--muted); }
+    .hud-val { font-family: Consolas, monospace; font-weight: 700; color: var(--sky); }
+    .hud-val.hot { color: var(--gold); }
+
+    .hud-box-bl {
+      position: absolute; bottom: 12px; left: 12px;
+      background: rgba(15, 23, 42, 0.86); backdrop-filter: blur(6px);
+      border: 1px solid var(--border); border-radius: 8px;
+      padding: 6px 12px; font-size: 11.5px; color: var(--muted);
+      display: flex; gap: 14px; flex-wrap: wrap; pointer-events: none;
+    }
+    .hud-box-bl strong { color: var(--text); }
+
+    .studio-aside {
+      width: 325px; flex-shrink: 0; background: var(--bg-card);
+      border-left: 1px solid var(--border); display: flex; flex-direction: column; min-height: 0;
+    }
+    .aside-scroll { flex: 1; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 14px; }
+    .section-title {
+      font-size: 11px; font-weight: 700; text-transform: uppercase;
+      letter-spacing: 0.8px; color: var(--muted); margin-bottom: 6px;
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .ctrl-card {
+      background: var(--bg); border: 1px solid var(--border);
+      border-radius: 8px; padding: 10px; display: flex; flex-direction: column; gap: 10px;
+    }
+    .slider-row { display: flex; flex-direction: column; gap: 4px; }
+    .slider-head { display: flex; justify-content: space-between; font-size: 12px; }
+    .slider-head span:last-child { font-family: Consolas, monospace; color: var(--sky); font-weight: 700; }
+    input[type="range"] { width: 100%; accent-color: var(--emerald); cursor: pointer; }
+    .toggle-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    .toggle-btn {
+      padding: 7px 8px; border-radius: 6px; font-size: 11.5px; font-weight: 600;
+      background: var(--bg-card-2); border: 1px solid var(--border);
+      color: var(--text); cursor: pointer; font-family: inherit;
+    }
+    .toggle-btn.active { background: rgba(56, 189, 248, 0.18); border-color: var(--sky); color: #e0f2fe; }
+    .spec-table {
+      width: 100%; border-collapse: collapse; font-size: 11.5px;
+      background: var(--bg); border: 1px solid var(--border); border-radius: 8px; overflow: hidden;
+    }
+    .spec-table th, .spec-table td { padding: 6px 8px; border-bottom: 1px solid #1e2c42; text-align: left; }
+    .spec-table tr:last-child td { border-bottom: none; }
+    .spec-table th { color: var(--muted); font-weight: 500; width: 44%; }
+    .spec-table td { font-family: Consolas, monospace; color: var(--text); font-weight: 600; }
+    .history-note {
+      background: rgba(245, 158, 11, 0.08); border: 1px solid rgba(245, 158, 11, 0.3);
+      border-radius: 8px; padding: 9px 10px; font-size: 11.5px; line-height: 1.48; color: #fde68a;
+    }
+    @media (max-width: 900px) {
+      .studio-main { flex-direction: column; }
+      .studio-aside { width: 100%; height: 42%; border-left: none; border-top: 1px solid var(--border); }
+    }
+
+    /* ==================== VIEW 3: AR EXPERIENCE (CÁCH 2) ==================== */
+    #viewAR { position: relative; background: #000; }
+    #arVideo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 1; }
+    #arFallbackBg {
+      position: absolute; inset: 0; z-index: 1; display: none;
+      background: radial-gradient(ellipse at 50% 62%, #2a3342 0%, #151c28 55%, #090d14 100%);
+    }
+    #arFallbackBg::after {
+      content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 42%;
+      background: linear-gradient(180deg, rgba(139, 108, 72, 0.25), rgba(78, 58, 36, 0.55));
+      border-top: 2px solid rgba(245, 158, 11, 0.25);
+    }
+    #arGlCanvas { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 2; touch-action: none; }
+    .ar-top-bar {
+      position: absolute; top: 12px; left: 12px; right: 12px; z-index: 10;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+      pointer-events: none;
+    }
+    .ar-top-bar > * { pointer-events: auto; }
+    .ar-pill {
+      background: rgba(10, 16, 28, 0.78); backdrop-filter: blur(8px);
+      border: 1px solid rgba(255,255,255,0.18); border-radius: 999px;
+      padding: 6px 14px; font-size: 12.5px; font-weight: 700; color: #fff;
+      display: inline-flex; align-items: center; gap: 8px;
+    }
+    .ar-dot { width: 8px; height: 8px; border-radius: 50%; background: #10b981; box-shadow: 0 0 8px #10b981; }
+    .ar-status-banner {
+      position: absolute; top: 62px; left: 50%; transform: translateX(-50%);
+      z-index: 10; background: rgba(15, 23, 42, 0.86); backdrop-filter: blur(8px);
+      border: 1px solid rgba(56, 189, 248, 0.45); border-radius: 10px;
+      padding: 8px 14px; font-size: 12px; color: #e0f2fe; text-align: center;
+      max-width: 92%; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: center;
+    }
+    .ar-bottom-panel {
+      position: absolute; bottom: 14px; left: 50%; transform: translateX(-50%);
+      width: min(560px, calc(100% - 24px)); z-index: 10;
+      background: rgba(11, 17, 29, 0.82); backdrop-filter: blur(10px);
+      border: 1px solid rgba(255,255,255,0.18); border-radius: 14px;
+      padding: 12px 14px; display: flex; flex-direction: column; gap: 10px;
+    }
+    .ar-sliders { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .ar-actions { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+    .ar-hint { text-align: center; font-size: 11px; color: #cbd5e1; }
+
+    /* ==================== QR MODAL ==================== */
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(4, 8, 15, 0.82);
+      backdrop-filter: blur(6px); z-index: 100;
+      display: none; align-items: center; justify-content: center; padding: 16px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-card {
+      background: var(--bg-card); border: 1px solid var(--border);
+      border-radius: 16px; width: min(500px, 100%); max-height: 92vh;
+      overflow-y: auto; padding: 20px; display: flex; flex-direction: column; gap: 14px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
+    }
+    .modal-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+    .modal-head h2 { font-size: 17px; font-weight: 800; color: #fff; }
+    .modal-head p { font-size: 12px; color: var(--muted); margin-top: 3px; }
+    .qr-box {
+      background: #fff; border-radius: 12px; padding: 14px;
+      display: flex; flex-direction: column; align-items: center; gap: 8px; margin: 0 auto;
+    }
+    .qr-box canvas { display: block; image-rendering: pixelated; }
+    .qr-caption { color: #0f172a; font-size: 12px; font-weight: 700; text-align: center; }
+    .url-row { display: flex; gap: 6px; margin-top: 4px; }
+    .url-row input {
+      flex: 1; background: var(--bg); border: 1px solid var(--border);
+      border-radius: 7px; padding: 7px 10px; color: var(--sky);
+      font-family: Consolas, monospace; font-size: 11.5px;
+    }
+    .qr-steps {
+      background: rgba(56, 189, 248, 0.08); border: 1px solid rgba(56, 189, 248, 0.25);
+      border-radius: 9px; padding: 10px 12px; font-size: 12px; color: #bae6fd; line-height: 1.5;
+    }
+    .qr-steps ol { padding-left: 18px; margin-top: 4px; }
+  </style>
+</head>
+<body>
+
+  <!-- =======================================================================
+       VIEW 1: KHÔNG GIAN BẢO TÀNG 3D THỰC TẾ (ĐI BỘ TỰ DO QUA SẢNH & 2 PHÒNG)
+  ======================================================================== -->
+  <section id="viewMuseum" class="view active">
+    <div id="museumCanvasWrap">
+      <canvas id="museumGlCanvas"></canvas>
+      <canvas id="museumHudCanvas"></canvas>
+    </div>
+
+    <div class="museum-top">
+      <div class="museum-badge">
+        <div class="star-icon">★</div>
+        <div>
+          <div class="badge-title">BẢO TÀNG SỐ 3D — CHIẾN DỊCH ĐIỆN BIÊN PHỦ (1954)</div>
+          <div class="badge-loc" id="currentZoneLabel">📍 Đang ở: Sảnh Chính (Lối vào Bảo tàng)</div>
+        </div>
+      </div>
+
+      <div class="nav-bar">
+        <button class="btn active" id="navLobby">🏛️ Sảnh Chính</button>
+        <button class="btn" id="navVN">🇻🇳 Phòng Phần I (Việt Nam)</button>
+        <button class="btn" id="navFR">🇫🇷 Phòng Phần II (Pháp)</button>
+        <button class="btn btn-gold" id="navCompare">⚖️ So sánh 105 vs 155</button>
+        <button class="btn btn-ar" id="navQR">📱 QR Bảo tàng</button>
+      </div>
+    </div>
+
+    <div class="minimap-box">
+      <div class="minimap-title">Sơ đồ Bảo tàng</div>
+      <canvas id="minimapCanvas" width="168" height="92"></canvas>
+    </div>
+
+    <!-- Proximity Exhibit Interaction Card -->
+    <div id="exhibitDock" class="exhibit-dock">
+      <div class="dock-head">
+        <div>
+          <div class="dock-code" id="dockCode">HIỆN VẬT #01</div>
+          <div class="dock-name" id="dockName">Lựu pháo 105mm M2A1</div>
+        </div>
+        <span style="font-size:11px;color:#10b981;font-weight:700;">● Đang đứng trước hiện vật</span>
+      </div>
+      <div class="dock-desc" id="dockDesc"></div>
+      <div class="dock-actions">
+        <button id="btnDock3D" class="btn btn-primary">🎮 Cách 1: Xem &amp; Vận hành 3D</button>
+        <button id="btnDockAR" class="btn btn-ar">📱 Cách 2: Trải nghiệm AR (Điện thoại)</button>
+      </div>
+    </div>
+
+    <div class="walk-hint">
+      <span><strong>W A S D</strong> hoặc <strong>↑ ↓ ← →</strong>: Đi bộ trong bảo tàng</span>
+      <span><strong>Kéo chuột trái:</strong> Quay đầu nhìn xung quanh 360°</span>
+      <span><strong>Bước tới gần bục pháo:</strong> Hiện tùy chọn Xem 3D &amp; AR</span>
+    </div>
+
+    <!-- On-screen D-pad for touch / 1-hand mouse users -->
+    <div class="dpad">
+      <div></div>
+      <button class="dpad-btn" data-move="fwd">▲</button>
+      <div></div>
+      <button class="dpad-btn" data-move="left">◀</button>
+      <button class="dpad-btn" data-move="back">▼</button>
+      <button class="dpad-btn" data-move="right">▶</button>
+    </div>
+  </section>
+
+  <!-- =======================================================================
+       VIEW 2: STUDIO MÔ PHỎNG 3D TƯƠNG TÁC (CÁCH 1)
+  ======================================================================== -->
+  <section id="viewStudio" class="view">
+    <header class="studio-header">
+      <div style="display:flex; align-items:center; gap:10px;">
+        <button id="btnBackMuseum" class="btn">← Quay lại Bảo tàng 3D</button>
+        <div>
+          <div id="studioTitle" style="font-weight:800; font-size:14px;">Lựu pháo 105mm M2A1</div>
+          <div id="studioSub" style="font-size:11.5px; color:var(--muted); font-family:Consolas,monospace;">Tỷ lệ 1:1 (mét)</div>
+        </div>
+      </div>
+
+      <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+        <button class="btn preset-btn active" data-preset="iso">Phối cảnh 3/4</button>
+        <button class="btn preset-btn" data-preset="side">Mặt bên</button>
+        <button class="btn preset-btn" data-preset="front">Chính diện</button>
+        <button class="btn preset-btn" data-preset="top">Từ trên</button>
+        <button class="btn preset-btn" data-preset="breech">Khóa nòng</button>
+        <button id="btnSpin" class="btn">↻ Xoay</button>
+        <button id="btnSound" class="btn active">🔊 Tiếng</button>
+        <button id="btnStudioToAR" class="btn btn-ar">📱 Xem AR</button>
+        <button id="btnFire" class="btn btn-fire">🔥 KHAI HỎA</button>
+      </div>
+    </header>
+
+    <div class="studio-main">
+      <main class="viewport-wrap" id="viewportWrap">
+        <canvas id="glCanvas"></canvas>
+        <canvas id="hudCanvas"></canvas>
+
+        <div class="hud-box-tl">
+          <div class="hud-row"><span class="hud-label">Hiện vật:</span><span class="hud-val" id="hudModel">Lựu pháo 105mm</span></div>
+          <div class="hud-row"><span class="hud-label">Góc tầm:</span><span class="hud-val" id="hudElev">+18.0°</span></div>
+          <div class="hud-row"><span class="hud-label">Góc hướng:</span><span class="hud-val" id="hudTrav">0.0°</span></div>
+          <div class="hud-row"><span class="hud-label">Càng pháo:</span><span class="hud-val" id="hudDeploy">Chiến đấu</span></div>
+          <div class="hud-row"><span class="hud-label">Tầm bắn ước tính:</span><span class="hud-val hot" id="hudRange">6.8 km</span></div>
+        </div>
+
+        <div class="hud-box-bl">
+          <span><strong>Kéo trái:</strong> Xoay 360°</span>
+          <span><strong>Cuộn:</strong> Phóng to/nhỏ</span>
+          <span><strong>Kéo phải:</strong> Dịch chuyển</span>
+          <span><strong>Space:</strong> Khai hỏa</span>
+        </div>
+      </main>
+
+      <aside class="studio-aside">
+        <div class="aside-scroll">
+          <div>
+            <div class="section-title">Chuyển nhanh hiện vật</div>
+            <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:5px;">
+              <button class="btn studio-switch" data-item="m105" style="padding:6px 4px;font-size:11.5px;">Pháo 105</button>
+              <button class="btn studio-switch" data-item="m155" style="padding:6px 4px;font-size:11.5px;">Pháo 155</button>
+              <button class="btn studio-switch" data-item="compare" style="padding:6px 4px;font-size:11.5px;">So sánh</button>
+            </div>
+          </div>
+
+          <div>
+            <div class="section-title">
+              <span>Điều khiển cơ cấu</span>
+              <button id="btnResetCtrl" class="btn" style="padding:2px 7px;font-size:10.5px;">Đặt lại</button>
+            </div>
+            <div class="ctrl-card">
+              <div class="slider-row">
+                <div class="slider-head"><span>Góc tầm (Nâng/Hạ nòng)</span><span id="valElev">+18°</span></div>
+                <input id="slElev" type="range" min="-5" max="63" step="0.5" value="18" />
+              </div>
+              <div class="slider-row">
+                <div class="slider-head"><span>Góc hướng (Quay ngang)</span><span id="valTrav">0°</span></div>
+                <input id="slTrav" type="range" min="-23" max="23" step="0.5" value="0" />
+              </div>
+              <div class="slider-row">
+                <div class="slider-head"><span>Mở càng (Hành quân ↔ Chiến đấu)</span><span id="valTrail">100%</span></div>
+                <input id="slTrail" type="range" min="0" max="100" step="1" value="100" />
+              </div>
+              <div class="slider-row">
+                <div class="slider-head"><span>Tách lớp cấu tạo (Exploded)</span><span id="valExplode">0%</span></div>
+                <input id="slExplode" type="range" min="0" max="100" step="1" value="0" />
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <div class="section-title">Hiển thị &amp; Tương tác</div>
+            <div class="toggle-grid">
+              <button id="btnLabels" class="toggle-btn active">🏷️ Nhãn bộ phận</button>
+              <button id="btnAmmo" class="toggle-btn active">📦 Đạn &amp; Hòm</button>
+              <button id="btnTrajectory" class="toggle-btn active">📈 Quỹ đạo đạn</button>
+              <button id="btnAutoFire" class="toggle-btn">🔁 Bắn liên tiếp</button>
+            </div>
+          </div>
+
+          <div>
+            <div class="section-title">Thông số kỹ thuật lịch sử</div>
+            <table class="spec-table" id="specTable"></table>
+          </div>
+
+          <div class="history-note" id="historyNote"></div>
+        </div>
+      </aside>
+    </div>
+  </section>
+
+  <!-- =======================================================================
+       VIEW 3: TRẢI NGHIỆM AR TRÊN ĐIỆN THOẠI / CAMERA (CÁCH 2)
+  ======================================================================== -->
+  <section id="viewAR" class="view">
+    <video id="arVideo" autoplay playsinline muted></video>
+    <div id="arFallbackBg"></div>
+    <canvas id="arGlCanvas"></canvas>
+
+    <div class="ar-top-bar">
+      <button id="btnARBack" class="btn" style="background:rgba(11,17,29,0.82);backdrop-filter:blur(8px);">← Quay lại Bảo tàng</button>
+      <div class="ar-pill"><span class="ar-dot" id="arDot"></span><span id="arTitle">AR • Lựu pháo 105mm M2A1</span></div>
+      <div style="display:flex; gap:6px;">
+        <button id="btnARSwitchCam" class="btn" style="background:rgba(11,17,29,0.82);backdrop-filter:blur(8px);">🔄 Đổi Cam</button>
+        <button id="btnARSnap" class="btn btn-primary">📸 Chụp AR</button>
+      </div>
+    </div>
+
+    <div class="ar-status-banner" id="arStatusBanner" style="display:none;">
+      <span id="arStatusText">Đang khởi động camera AR...</span>
+      <button id="btnAREnableDemo" class="btn btn-gold" style="padding:4px 10px;font-size:11.5px;display:none;">Bật nền mô phỏng bàn học</button>
+    </div>
+
+    <div class="ar-bottom-panel">
+      <div class="ar-sliders">
+        <div class="slider-row">
+          <div class="slider-head"><span>Kích thước AR</span><span id="valARScale">100%</span></div>
+          <input id="slARScale" type="range" min="35" max="200" step="1" value="100" />
+        </div>
+        <div class="slider-row">
+          <div class="slider-head"><span>Góc tầm nòng pháo</span><span id="valARElev">+18°</span></div>
+          <input id="slARElev" type="range" min="-5" max="63" step="0.5" value="18" />
+        </div>
+      </div>
+      <div class="ar-actions">
+        <button id="btnARFire" class="btn btn-fire" style="padding:8px 18px;font-size:13px;">🔥 KHAI HỎA AR</button>
+        <button id="btnARReset" class="btn">🎯 Đặt lại vị trí</button>
+        <button id="btnARTo3D" class="btn">🎮 Sang chế độ 3D</button>
+      </div>
+      <div class="ar-hint">👆 1 ngón kéo: Xoay khí tài 360° &nbsp;•&nbsp; 🤏 2 ngón chụm/mở: Phóng to/nhỏ ngay trong không gian thật</div>
+    </div>
+  </section>
+
+  <!-- =======================================================================
+       MODAL: MÃ QR TRẢI NGHIỆM AR TRÊN ĐIỆN THOẠI
+  ======================================================================== -->
+  <div id="qrModal" class="modal-backdrop">
+    <div class="modal-card">
+      <div class="modal-head">
+        <div>
+          <h2 id="qrModalTitle">📱 Trải nghiệm AR trên Điện thoại</h2>
+          <p id="qrModalSub">Dùng camera điện thoại quét mã QR để đặt khí tài 3D ra không gian thực.</p>
+        </div>
+        <button id="btnCloseQR" class="btn" style="padding:4px 10px;">✕</button>
+      </div>
+
+      <div class="qr-box">
+        <canvas id="qrCanvas" width="240" height="240"></canvas>
+        <div class="qr-caption" id="qrCaption">Quét mã bằng Camera / Zalo trên điện thoại</div>
+      </div>
+
+      <div>
+        <label style="font-size:11.5px;color:var(--muted);font-weight:600;">Đường dẫn AR (HTTPS — tự động cập nhật mã QR khi sửa):</label>
+        <div class="url-row">
+          <input id="qrUrlInput" type="text" />
+          <button id="btnCopyQRUrl" class="btn" style="padding:6px 10px;">📋 Chép</button>
+        </div>
+      </div>
+
+      <div class="qr-steps">
+        <strong>Hướng dẫn cho học sinh dùng AR trên điện thoại:</strong>
+        <ol>
+          <li>Đẩy thư mục lên <strong>GitHub Pages</strong> (HTTPS) để trình duyệt điện thoại cấp quyền mở Camera sau.</li>
+          <li>Quét mã QR bằng Camera điện thoại, hướng về mặt bàn/sàn lớp để đặt pháo 3D thật.</li>
+          <li>Xoay 360°, phóng to/nhỏ, <strong>khai hỏa</strong> và <strong>chụp ảnh AR</strong> lưu về máy!</li>
+        </ol>
+      </div>
+
+      <button id="btnLaunchARHere" class="btn btn-ar" style="width:100%;">🎥 Mở thử chế độ AR ngay trên máy này</button>
+    </div>
+  </div>
+
+  <script>
+  (() => {
+    // =========================================================================
+    // 1. ARTIFACT REGISTRY (DỄ MỞ RỘNG THÊM HIỆN VẬT MỚI)
+    // =========================================================================
+    const DEFAULT_GITHUB_BASE = 'https://quangthien18041996-stack.github.io/AR/';
+
+    const ARTIFACTS = [
+      {
+        id: 'm105', part: 'vn',
+        pos: [-14.5, 0.35, 0.0], rotY: 0.75, radius: 3.1,
+        code: 'PHẦN I • HIỆN VẬT #01 • ĐẠI ĐOÀN CÔNG PHÁO 351',
+        name: 'Lựu pháo 105mm M2A1 (M101)',
+        shortDesc: 'Hỏa lực chủ lực của Quân đội Nhân dân Việt Nam kéo tay vượt núi vào hầm pháo kiên cố quanh lòng chảo Mường Thanh. Cỡ nòng 105mm, tầm bắn 11,27 km, nặng 2.260 kg.',
+        maxRangeKm: 11.27,
+        specRows: [
+          ['Cỡ nòng', '105 mm (L/22.5)'],
+          ['Chiều dài nòng', '2,36 m'],
+          ['Chiều dài tổng thể', '5,94 m'],
+          ['Khối lượng chiến đấu', '2.260 kg'],
+          ['Góc tầm / Góc hướng', '-5° đến +66° / ±23°'],
+          ['Đầu đạn HE', '14,97 kg (bán rời)'],
+          ['Tầm bắn tối đa', '11,27 km'],
+          ['Tốc độ bắn', '4 – 10 phát/phút']
+        ],
+        history: '<strong>Dấu ấn Điện Biên Phủ 1954:</strong> Trung đoàn 45 (Đại đoàn 351) sử dụng 24 khẩu lựu pháo 105mm đặt trong hầm khoét núi bí mật, chế áp hoàn toàn pháo binh Pháp ngay từ trận mở màn Him Lam (13/3/1954).'
+      },
+      {
+        id: 'm155', part: 'fr',
+        pos: [14.5, 0.35, 0.0], rotY: -0.75, radius: 3.6,
+        code: 'PHẦN II • HIỆN VẬT #02 • PHÁO BINH QUÂN ĐỘI PHÁP',
+        name: 'Trọng pháo 155mm M114 (M1)',
+        shortDesc: 'Trọng pháo hạng nặng lớn nhất của quân đội Pháp tại Điện Biên Phủ (Mường Thanh & Hồng Cúm). Cỡ nòng 155mm, nặng 5.800 kg, đầu đạn 43,2 kg, tầm bắn 14,6 km.',
+        maxRangeKm: 14.6,
+        specRows: [
+          ['Cỡ nòng', '155 mm (L/23)'],
+          ['Chiều dài nòng', '3,78 m'],
+          ['Chiều dài tổng thể', '7,32 m'],
+          ['Khối lượng chiến đấu', '5.800 kg (gấp 2,5× 105mm)'],
+          ['Góc tầm / Góc hướng', '-2° đến +63° / ±25°'],
+          ['Đầu đạn HE', '43,2 kg (đầu đạn & liều rời)'],
+          ['Tầm bắn tối đa', '14,6 km'],
+          ['Tốc độ bắn', '2 – 4 phát/phút']
+        ],
+        history: '<strong>Dấu ấn Điện Biên Phủ 1954:</strong> 4 khẩu trọng pháo 155mm của Pháp đặt lộ thiên dưới lòng chảo Mường Thanh và Hồng Cúm do Đại tá Charles Piroth chỉ huy, nhanh chóng bị hỏa lực trên cao của ta vô hiệu hóa.'
+      }
+    ];
+
+    const COMPARE_SPEC = {
+      id: 'compare',
+      code: 'SO SÁNH TRỰC TIẾP TỶ LỆ 1:1',
+      name: 'So sánh Lựu pháo 105mm vs Trọng pháo 155mm',
+      maxRangeKm: 14.6,
+      specRows: [
+        ['Cỡ nòng', '105 mm  vs  155 mm'],
+        ['Chiều dài nòng', '2,36 m  vs  3,78 m'],
+        ['Khối lượng', '2,26 tấn  vs  5,80 tấn'],
+        ['Đầu đạn HE', '15,0 kg  vs  43,2 kg'],
+        ['Tầm bắn tối đa', '11,27 km  vs  14,6 km'],
+        ['Cố định trận địa', 'Bánh xe + Càng V  vs  Đế kích + Càng V']
+      ],
+      history: '<strong>So sánh tỷ lệ 1:1:</strong> Trọng pháo 155mm nặng gấp 2,5 lần, đạn nặng gần gấp 3 lần nhưng kém cơ động hơn nhiều so với lựu pháo 105mm M2A1 trong địa hình rừng núi Tây Bắc.'
+    };
+
+    function getArtifact(id) {
+      if (id === 'compare') return COMPARE_SPEC;
+      return ARTIFACTS.find(a => a.id === id) || ARTIFACTS[0];
+    }
+
+    // =========================================================================
+    // 2. ISO/IEC 18004 OFFLINE QR CODE GENERATOR (V1-10, ECC L)
+    // =========================================================================
+    const QR = (() => {
+      const EXP = new Uint8Array(512), LOG = new Uint8Array(256);
+      for (let i = 0, x = 1; i < 255; i++) {
+        EXP[i] = x; LOG[x] = i; x <<= 1; if (x & 0x100) x ^= 0x11D;
+      }
+      for (let i = 255; i < 512; i++) EXP[i] = EXP[i - 255];
+      const gfMul = (a, b) => (a === 0 || b === 0) ? 0 : EXP[LOG[a] + LOG[b]];
+      function rsRemainder(data, ecLen) {
+        let gen = [1];
+        for (let i = 0; i < ecLen; i++) {
+          const nxt = new Array(gen.length + 1).fill(0);
+          for (let j = 0; j < gen.length; j++) { nxt[j] ^= gen[j]; nxt[j + 1] ^= gfMul(gen[j], EXP[i]); }
+          gen = nxt;
+        }
+        const rem = new Uint8Array(ecLen);
+        for (const b of data) {
+          const f = b ^ rem[0];
+          for (let i = 0; i < ecLen - 1; i++) rem[i] = rem[i + 1] ^ gfMul(gen[i + 1], f);
+          rem[ecLen - 1] = gfMul(gen[ecLen], f);
+        }
+        return rem;
+      }
+      const VERSIONS = [
+        null,
+        [19, 7, 1, 19, 0, 0, []],
+        [34, 10, 1, 34, 0, 0, [6, 18]],
+        [55, 15, 1, 55, 0, 0, [6, 22]],
+        [80, 20, 1, 80, 0, 0, [6, 26]],
+        [108, 26, 1, 108, 0, 0, [6, 30]],
+        [136, 18, 2, 68, 0, 0, [6, 34]],
+        [156, 20, 2, 78, 0, 0, [6, 22, 38]],
+        [194, 24, 2, 97, 0, 0, [6, 24, 42]],
+        [232, 30, 2, 116, 0, 0, [6, 26, 46]],
+        [274, 18, 2, 68, 2, 69, [6, 28, 50]]
+      ];
+      const bchFmt = d5 => { let d = d5 << 10; for (let i=4;i>=0;i--) if ((d>>(i+10))&1) d ^= (0x537<<i); return ((d5<<10)|d)^0x5412; };
+      const bchVer = v => { let d = v << 12; for (let i=5;i>=0;i--) if ((d>>(i+12))&1) d ^= (0x1F25<<i); return (v<<12)|d; };
+
+      function encode(text) {
+        const bytes = new TextEncoder().encode(text);
+        let ver = 1;
+        while (ver <= 10 && bytes.length + (ver <= 9 ? 2 : 3) > VERSIONS[ver][0]) ver++;
+        if (ver > 10) ver = 10;
+        const [totalData, ecLen, b1, d1, b2, d2, align] = VERSIONS[ver];
+        const bits = [];
+        const push = (val, n) => { for (let i=n-1;i>=0;i--) bits.push((val>>i)&1); };
+        push(0b0100, 4); push(bytes.length, ver <= 9 ? 8 : 16);
+        for (const b of bytes) push(b, 8);
+        push(0, Math.min(4, totalData * 8 - bits.length));
+        while (bits.length % 8) bits.push(0);
+        const dataCW = [];
+        for (let i=0;i<bits.length;i+=8) { let v=0; for (let j=0;j<8;j++) v=(v<<1)|bits[i+j]; dataCW.push(v); }
+        let pad = 0; while (dataCW.length < totalData) { dataCW.push(pad ? 0x11 : 0xEC); pad ^= 1; }
+
+        const dBlks = [], eBlks = []; let off = 0;
+        for (let i=0;i<b1;i++) { const blk=dataCW.slice(off,off+d1); off+=d1; dBlks.push(blk); eBlks.push(rsRemainder(blk,ecLen)); }
+        for (let i=0;i<b2;i++) { const blk=dataCW.slice(off,off+d2); off+=d2; dBlks.push(blk); eBlks.push(rsRemainder(blk,ecLen)); }
+        const finalCW = [];
+        for (let i=0;i<Math.max(d1,d2);i++) for (const blk of dBlks) if (i<blk.length) finalCW.push(blk[i]);
+        for (let i=0;i<ecLen;i++) for (const blk of eBlks) finalCW.push(blk[i]);
+
+        const size = ver * 4 + 17;
+        const mat = Array.from({ length: size }, () => new Int8Array(size).fill(-1));
+        const isF = Array.from({ length: size }, () => new Uint8Array(size));
+        const setF = (r, c, v) => { if (r>=0&&r<size&&c>=0&&c<size) { mat[r][c]=v?1:0; isF[r][c]=1; } };
+        const finder = (r0, c0) => {
+          for (let dr=-1;dr<=7;dr++) for (let dc=-1;dc<=7;dc++) {
+            const on = dr>=0&&dr<=6&&dc>=0&&dc<=6&&(dr===0||dr===6||dc===0||dc===6||(dr>=2&&dr<=4&&dc>=2&&dc<=4));
+            setF(r0+dr, c0+dc, on?1:0);
+          }
+        };
+        finder(0,0); finder(0,size-7); finder(size-7,0);
+        for (let i=8;i<size-8;i++) { setF(6,i,i%2===0?1:0); setF(i,6,i%2===0?1:0); }
+        for (const r of align) for (const c of align) if (!isF[r][c])
+          for (let dr=-2;dr<=2;dr++) for (let dc=-2;dc<=2;dc++) setF(r+dr,c+dc,Math.max(Math.abs(dr),Math.abs(dc))!==1?1:0);
+        for (let i=0;i<=8;i++) { if (!isF[8][i]) setF(8,i,0); if (!isF[i][8]) setF(i,8,0); }
+        for (let i=size-8;i<size;i++) { setF(8,i,0); setF(i,8,0); }
+        setF(size-8,8,1);
+        if (ver >= 7) {
+          const vb = bchVer(ver);
+          for (let i=0;i<18;i++) { const bit=(vb>>i)&1, a=Math.floor(i/3), b=size-11+(i%3); setF(a,b,bit); setF(b,a,bit); }
+        }
+        const dBits = []; for (const cw of finalCW) for (let i=7;i>=0;i--) dBits.push((cw>>i)&1);
+        let bi=0, up=true;
+        for (let right=size-1;right>=1;right-=2) {
+          if (right===6) right=5;
+          for (let v=0;v<size;v++) {
+            const r = up ? size-1-v : v;
+            for (let j=0;j<2;j++) {
+              const c = right-j;
+              if (!isF[r][c]) { let bit = bi<dBits.length ? dBits[bi++] : 0; if ((r+c)%2===0) bit^=1; mat[r][c]=bit; }
+            }
+          }
+          up = !up;
+        }
+        const fmt = bchFmt((0b01 << 3) | 0b000);
+        for (let i=0;i<=5;i++) mat[8][i] = (fmt>>(14-i))&1;
+        mat[8][7]=(fmt>>8)&1; mat[8][8]=(fmt>>7)&1; mat[7][8]=(fmt>>6)&1;
+        for (let i=9;i<15;i++) mat[14-i][8]=(fmt>>(14-i))&1;
+        for (let i=0;i<8;i++) mat[8][size-1-i]=(fmt>>i)&1;
+        for (let i=0;i<7;i++) mat[size-1-i][8]=(fmt>>(14-i))&1;
+        return { size, mat };
+      }
+      function renderToCanvas(canvas, text) {
+        const { size, mat } = encode(text);
+        const q = 4, tot = size + q * 2, sc = Math.max(4, Math.floor(240 / tot));
+        canvas.width = tot * sc; canvas.height = tot * sc;
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.fillStyle = '#000';
+        for (let r=0;r<size;r++) for (let c=0;c<size;c++) if (mat[r][c]===1) ctx.fillRect((c+q)*sc,(r+q)*sc,sc,sc);
+      }
+      return { renderToCanvas };
+    })();
+
+    // =========================================================================
+    // 3. SHARED MATH & WEBGL RENDERER FACTORY
+    // =========================================================================
+    const m4Identity = () => new Float32Array([1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1]);
+    function m4Mul(a, b) {
+      const o = new Float32Array(16);
+      for (let c=0;c<4;c++) {
+        const b0=b[c*4],b1=b[c*4+1],b2=b[c*4+2],b3=b[c*4+3];
+        o[c*4]=a[0]*b0+a[4]*b1+a[8]*b2+a[12]*b3;
+        o[c*4+1]=a[1]*b0+a[5]*b1+a[9]*b2+a[13]*b3;
+        o[c*4+2]=a[2]*b0+a[6]*b1+a[10]*b2+a[14]*b3;
+        o[c*4+3]=a[3]*b0+a[7]*b1+a[11]*b2+a[15]*b3;
+      }
+      return o;
+    }
+    const m4Trans = (x,y,z) => { const m=m4Identity(); m[12]=x; m[13]=y; m[14]=z; return m; };
+    const m4Scale = (x,y,z) => { const m=m4Identity(); m[0]=x; m[5]=y; m[10]=z; return m; };
+    const m4RotX = r => { const c=Math.cos(r),s=Math.sin(r); return new Float32Array([1,0,0,0, 0,c,s,0, 0,-s,c,0, 0,0,0,1]); };
+    const m4RotY = r => { const c=Math.cos(r),s=Math.sin(r); return new Float32Array([c,0,-s,0, 0,1,0,0, s,0,c,0, 0,0,0,1]); };
+    const m4RotZ = r => { const c=Math.cos(r),s=Math.sin(r); return new Float32Array([c,s,0,0, -s,c,0,0, 0,0,1,0, 0,0,0,1]); };
+    function m4Perspective(fovy, aspect, near, far) {
+      const f = 1 / Math.tan(fovy/2), nf = 1 / (near - far);
+      return new Float32Array([f/aspect,0,0,0, 0,f,0,0, 0,0,(far+near)*nf,-1, 0,0,2*far*near*nf,0]);
+    }
+    function m4LookAt(eye, target, up) {
+      let zx=eye[0]-target[0], zy=eye[1]-target[1], zz=eye[2]-target[2];
+      let l=Math.hypot(zx,zy,zz)||1; zx/=l; zy/=l; zz/=l;
+      let xx=up[1]*zz-up[2]*zy, xy=up[2]*zx-up[0]*zz, xz=up[0]*zy-up[1]*zx;
+      l=Math.hypot(xx,xy,xz)||1; xx/=l; xy/=l; xz/=l;
+      const yx=zy*xz-zz*xy, yy=zz*xx-zx*xz, yz=zx*xy-zy*xx;
+      return new Float32Array([
+        xx,yx,zx,0, xy,yy,zy,0, xz,yz,zz,0,
+        -(xx*eye[0]+xy*eye[1]+xz*eye[2]),
+        -(yx*eye[0]+yy*eye[1]+yz*eye[2]),
+        -(zx*eye[0]+zy*eye[1]+zz*eye[2]), 1
+      ]);
+    }
+    const transformPt = (m, p) => [
+      m[0]*p[0]+m[4]*p[1]+m[8]*p[2]+m[12],
+      m[1]*p[0]+m[5]*p[1]+m[9]*p[2]+m[13],
+      m[2]*p[0]+m[6]*p[1]+m[10]*p[2]+m[14]
+    ];
+    function project(vp, p, w, h) {
+      const cx=vp[0]*p[0]+vp[4]*p[1]+vp[8]*p[2]+vp[12];
+      const cy=vp[1]*p[0]+vp[5]*p[1]+vp[9]*p[2]+vp[13];
+      const cz=vp[2]*p[0]+vp[6]*p[1]+vp[10]*p[2]+vp[14];
+      const cw=vp[3]*p[0]+vp[7]*p[1]+vp[11]*p[2]+vp[15];
+      if (cw <= 0.1) return null;
+      return { x: (cx/cw*0.5+0.5)*w, y: (1-(cy/cw*0.5+0.5))*h, z: cz/cw, dist: cw };
+    }
+
+    const COL = {
+      oliveVN: [0.27, 0.35, 0.21], oliveDark: [0.19, 0.24, 0.16], oliveFR: [0.32, 0.34, 0.25],
+      gunmetal: [0.24, 0.27, 0.31], steel: [0.44, 0.48, 0.52], darkSteel: [0.15, 0.17, 0.20],
+      rubber: [0.10, 0.11, 0.12], brass: [0.80, 0.64, 0.22], wood: [0.48, 0.34, 0.19],
+      woodDark: [0.33, 0.23, 0.12], sand: [0.50, 0.43, 0.31], flash: [1.0, 0.72, 0.18],
+      // Museum architecture palette
+      marbleFloor: [0.14, 0.17, 0.22],
+      marbleTile:  [0.18, 0.22, 0.28],
+      carpetRed:   [0.48, 0.11, 0.12],
+      wallCream:   [0.24, 0.27, 0.33],
+      wallTrim:    [0.14, 0.16, 0.21],
+      ceiling:     [0.11, 0.14, 0.19],
+      pillar:      [0.32, 0.35, 0.40],
+      gold:        [0.92, 0.72, 0.22],
+      vnRed:       [0.72, 0.14, 0.14],
+      frBlue:      [0.16, 0.38, 0.76],
+      pedestal:    [0.16, 0.19, 0.24],
+      warmLight:   [1.00, 0.94, 0.78]
+    };
+
+    function createRenderer(canvas, isTransparentAR) {
+      const gl = canvas.getContext('webgl', { antialias: true, alpha: isTransparentAR, preserveDrawingBuffer: isTransparentAR });
+      if (!gl) return null;
+
+      const VS = `
+        attribute vec3 aPos; attribute vec3 aNorm;
+        uniform mat4 uVP; uniform mat4 uModel;
+        varying vec3 vNorm; varying vec3 vWorld;
+        void main() {
+          vec4 wp = uModel * vec4(aPos, 1.0);
+          vWorld = wp.xyz;
+          vNorm = normalize(mat3(uModel) * aNorm);
+          gl_Position = uVP * wp;
+        }
+      `;
+      const FS = `
+        precision mediump float;
+        varying vec3 vNorm; varying vec3 vWorld;
+        uniform vec3 uColor; uniform float uSpec; uniform float uEmissive; uniform float uAlpha;
+        uniform vec3 uEye; uniform float uFogOn;
+        void main() {
+          vec3 N = normalize(vNorm);
+          vec3 V = normalize(uEye - vWorld);
+          vec3 L1 = normalize(vec3(0.45, 0.90, 0.35));
+          vec3 L2 = normalize(vec3(-0.55, 0.50, -0.55));
+          float d1 = max(dot(N, L1), 0.0);
+          float d2 = max(dot(N, L2), 0.0);
+          float hemi = 0.5 + 0.5 * N.y;
+          vec3 amb = mix(vec3(0.24, 0.25, 0.28), vec3(0.40, 0.43, 0.48), hemi);
+          vec3 H = normalize(L1 + V);
+          float spec = pow(max(dot(N, H), 0.0), 28.0) * uSpec;
+          vec3 col = uColor * (amb + d1 * vec3(0.95, 0.91, 0.84) * 0.68 + d2 * vec3(0.42, 0.50, 0.65) * 0.34);
+          col = col + vec3(spec) + uColor * uEmissive;
+          if (uFogOn > 0.5) {
+            float dist = length(uEye - vWorld);
+            float fog = clamp((dist - 22.0) / 36.0, 0.0, 0.72);
+            col = mix(col, vec3(0.05, 0.08, 0.13), fog);
+          }
+          gl_FragColor = vec4(col, uAlpha);
+        }
+      `;
+      const comp = (t, s) => { const sh = gl.createShader(t); gl.shaderSource(sh, s); gl.compileShader(sh); return sh; };
+      const prog = gl.createProgram();
+      gl.attachShader(prog, comp(gl.VERTEX_SHADER, VS));
+      gl.attachShader(prog, comp(gl.FRAGMENT_SHADER, FS));
+      gl.linkProgram(prog); gl.useProgram(prog);
+
+      const loc = {
+        aPos: gl.getAttribLocation(prog, 'aPos'), aNorm: gl.getAttribLocation(prog, 'aNorm'),
+        uVP: gl.getUniformLocation(prog, 'uVP'), uModel: gl.getUniformLocation(prog, 'uModel'),
+        uColor: gl.getUniformLocation(prog, 'uColor'), uSpec: gl.getUniformLocation(prog, 'uSpec'),
+        uEmissive: gl.getUniformLocation(prog, 'uEmissive'), uAlpha: gl.getUniformLocation(prog, 'uAlpha'),
+        uEye: gl.getUniformLocation(prog, 'uEye'), uFogOn: gl.getUniformLocation(prog, 'uFogOn')
+      };
+
+      const makeMesh = (pos, norm) => {
+        const pb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, pb); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(pos), gl.STATIC_DRAW);
+        const nb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, nb); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(norm), gl.STATIC_DRAW);
+        return { pb, nb, count: pos.length / 3 };
+      };
+      const buildBox = () => {
+        const p=[], n=[];
+        const f = [
+          [[0,0,1],[-.5,-.5,.5],[.5,-.5,.5],[.5,.5,.5],[-.5,.5,.5]],
+          [[0,0,-1],[.5,-.5,-.5],[-.5,-.5,-.5],[-.5,.5,-.5],[.5,.5,-.5]],
+          [[1,0,0],[.5,-.5,.5],[.5,-.5,-.5],[.5,.5,-.5],[.5,.5,.5]],
+          [[-1,0,0],[-.5,-.5,-.5],[-.5,-.5,.5],[-.5,.5,.5],[-.5,.5,-.5]],
+          [[0,1,0],[-.5,.5,.5],[.5,.5,.5],[.5,.5,-.5],[-.5,.5,-.5]],
+          [[0,-1,0],[-.5,-.5,-.5],[.5,-.5,-.5],[.5,-.5,.5],[-.5,-.5,.5]]
+        ];
+        for (const [nm,a,b,c,d] of f) for (const v of [a,b,c,a,c,d]) { p.push(...v); n.push(...nm); }
+        return makeMesh(p, n);
+      };
+      const buildCyl = (seg, rT, rB) => {
+        const p=[], n=[];
+        for (let i=0;i<seg;i++) {
+          const a0=i/seg*Math.PI*2, a1=(i+1)/seg*Math.PI*2;
+          const c0=Math.cos(a0), s0=Math.sin(a0), c1=Math.cos(a1), s1=Math.sin(a1);
+          const sl=rB-rT, nl=Math.hypot(1,sl);
+          const n0=[c0/nl,s0/nl,sl/nl], n1=[c1/nl,s1/nl,sl/nl];
+          const v00=[c0*rB,s0*rB,-.5], v10=[c1*rB,s1*rB,-.5], v01=[c0*rT,s0*rT,.5], v11=[c1*rT,s1*rT,.5];
+          p.push(...v00,...v10,...v11,...v00,...v11,...v01); n.push(...n0,...n1,...n1,...n0,...n1,...n0);
+          if (rT>0.001) { p.push(0,0,.5,...v01,...v11); n.push(0,0,1,0,0,1,0,0,1); }
+          if (rB>0.001) { p.push(0,0,-.5,...v10,...v00); n.push(0,0,-1,0,0,-1,0,0,-1); }
+        }
+        return makeMesh(p, n);
+      };
+      const buildSphere = () => {
+        const p=[], n=[], lat=10, lon=14;
+        for (let i=0;i<lat;i++) for (let j=0;j<lon;j++) {
+          const t0=i/lat*Math.PI, t1=(i+1)/lat*Math.PI, p0=j/lon*Math.PI*2, p1=(j+1)/lon*Math.PI*2;
+          const pt=(t,ph)=>[Math.sin(t)*Math.cos(ph),Math.cos(t),Math.sin(t)*Math.sin(ph)];
+          const a=pt(t0,p0),b=pt(t1,p0),c=pt(t1,p1),d=pt(t0,p1);
+          p.push(...a,...b,...c,...a,...c,...d); n.push(...a,...b,...c,...a,...c,...d);
+        }
+        return makeMesh(p, n);
+      };
+      const buildTire = () => {
+        const p=[], n=[], R=0.74, r=0.26, sR=22, sr=10;
+        for (let i=0;i<sR;i++) for (let j=0;j<sr;j++) {
+          const u0=i/sR*Math.PI*2, u1=(i+1)/sR*Math.PI*2, v0=j/sr*Math.PI*2, v1=(j+1)/sr*Math.PI*2;
+          const pt=(u,v)=>{ const cv=Math.cos(v),sv=Math.sin(v),cu=Math.cos(u),su=Math.sin(u),rad=R+r*cv; return {p:[r*sv,rad*cu,rad*su],n:[sv,cv*cu,cv*su]}; };
+          const a=pt(u0,v0),b=pt(u1,v0),c=pt(u1,v1),d=pt(u0,v1);
+          for (const k of [a,b,c,a,c,d]) { p.push(...k.p); n.push(...k.n); }
+        }
+        return makeMesh(p, n);
+      };
+      const buildRing = () => {
+        const p=[], n=[], seg=44, rIn=0.92, rOut=1.0;
+        for (let i=0;i<seg;i++) {
+          const a0=i/seg*Math.PI*2, a1=(i+1)/seg*Math.PI*2;
+          const c0=Math.cos(a0),s0=Math.sin(a0),c1=Math.cos(a1),s1=Math.sin(a1);
+          p.push(c0*rIn,0,s0*rIn, c0*rOut,0,s0*rOut, c1*rOut,0,s1*rOut, c0*rIn,0,s0*rIn, c1*rOut,0,s1*rOut, c1*rIn,0,s1*rIn);
+          for (let k=0;k<6;k++) n.push(0,1,0);
+        }
+        return makeMesh(p, n);
+      };
+      // 5-pointed 3D Golden Star
+      const buildStar = () => {
+        const p=[], n=[];
+        const pts = [];
+        for (let i=0;i<10;i++) {
+          const ang = (i * Math.PI / 5) + Math.PI / 2;
+          const rad = i % 2 === 0 ? 1.0 : 0.42;
+          pts.push([Math.cos(ang)*rad, Math.sin(ang)*rad]);
+        }
+        for (let i=0;i<10;i++) {
+          const a = pts[i], b = pts[(i+1)%10];
+          // Front pyramid face
+          p.push(0,0,0.22, a[0],a[1],0, b[0],b[1],0);
+          n.push(0,0,1, 0,0,1, 0,0,1);
+          // Back pyramid face
+          p.push(0,0,-0.22, b[0],b[1],0, a[0],a[1],0);
+          n.push(0,0,-1, 0,0,-1, 0,0,-1);
+        }
+        return makeMesh(p, n);
+      };
+
+      const MESH = {
+        box: buildBox(), cyl: buildCyl(20,1,1), cone: buildCyl(16,0.02,1),
+        taper: buildCyl(20,0.78,1), sphere: buildSphere(), tire: buildTire(),
+        ring: buildRing(), star: buildStar()
+      };
+
+      function drawMesh(mesh, modelMat, color, spec=0.22, emissive=0.0, alpha=1.0) {
+        gl.uniformMatrix4fv(loc.uModel, false, modelMat);
+        gl.uniform3fv(loc.uColor, color);
+        gl.uniform1f(loc.uSpec, spec);
+        gl.uniform1f(loc.uEmissive, emissive);
+        gl.uniform1f(loc.uAlpha, alpha);
+        gl.bindBuffer(gl.ARRAY_BUFFER, mesh.pb); gl.enableVertexAttribArray(loc.aPos); gl.vertexAttribPointer(loc.aPos,3,gl.FLOAT,false,0,0);
+        gl.bindBuffer(gl.ARRAY_BUFFER, mesh.nb); gl.enableVertexAttribArray(loc.aNorm); gl.vertexAttribPointer(loc.aNorm,3,gl.FLOAT,false,0,0);
+        gl.drawArrays(gl.TRIANGLES, 0, mesh.count);
+      }
+      function drawBox(par, tx,ty,tz, sx,sy,sz, col, spec=0.18, rx=0,ry=0,rz=0, emissive=0, alpha=1.0) {
+        let m = m4Mul(par, m4Trans(tx,ty,tz));
+        if (ry) m = m4Mul(m, m4RotY(ry));
+        if (rx) m = m4Mul(m, m4RotX(rx));
+        if (rz) m = m4Mul(m, m4RotZ(rz));
+        drawMesh(MESH.box, m4Mul(m, m4Scale(sx,sy,sz)), col, spec, emissive, alpha);
+      }
+      function drawCylZ(par, tx,ty,tz, r,len, col, spec=0.32, mesh=MESH.cyl) {
+        drawMesh(mesh, m4Mul(par, m4Mul(m4Trans(tx,ty,tz), m4Scale(r,r,len))), col, spec);
+      }
+      function drawCylY(par, tx,ty,tz, r,len, col, spec=0.25, emissive=0) {
+        let m = m4Mul(par, m4Trans(tx,ty,tz)); m = m4Mul(m, m4RotX(Math.PI/2));
+        drawMesh(MESH.cyl, m4Mul(m, m4Scale(r,r,len)), col, spec, emissive);
+      }
+      function drawCylX(par, tx,ty,tz, r,len, col, spec=0.32) {
+        let m = m4Mul(par, m4Trans(tx,ty,tz)); m = m4Mul(m, m4RotY(Math.PI/2));
+        drawMesh(MESH.cyl, m4Mul(m, m4Scale(r,r,len)), col, spec);
+      }
+      function drawWheel(par, x,y,z, radius, width, rimCol) {
+        const m = m4Mul(par, m4Trans(x,y,z));
+        drawMesh(MESH.tire, m4Mul(m, m4Scale(width/0.52, radius, radius)), COL.rubber, 0.08);
+        drawCylX(m, 0,0,0, radius*0.56, width*0.72, rimCol, 0.28);
+        drawCylX(m, 0,0,0, radius*0.22, width*0.92, COL.darkSteel, 0.45);
+      }
+
+      function drawArtillery105(rootMat, opts, labelsOut) {
+        const { elevDeg, travDeg, trailOpen, explode, recoil, flash, showAmmo } = opts;
+        const elev = elevDeg * Math.PI / 180, trav = travDeg * Math.PI / 180;
+        const trailAngle = 0.07 + trailOpen * 0.39;
+        const wheelR = 0.49, axleY = wheelR, trackHalf = 0.92 + explode * 0.35;
+
+        drawCylX(rootMat, 0, axleY, 0, 0.065, trackHalf * 2, COL.oliveDark, 0.3);
+        drawBox(rootMat, 0, axleY + 0.04, 0, 0.78, 0.16, 0.26, COL.oliveVN, 0.2);
+        drawWheel(rootMat, -trackHalf, axleY, 0, wheelR, 0.26, COL.oliveVN);
+        drawWheel(rootMat,  trackHalf, axleY, 0, wheelR, 0.26, COL.oliveVN);
+
+        const trailLen = 2.85, trailY = axleY - 0.05;
+        for (const side of [-1, 1]) {
+          let tm = m4Mul(rootMat, m4Trans(side * 0.20, trailY, -0.14 - explode * 0.65));
+          tm = m4Mul(tm, m4RotY(side * trailAngle));
+          tm = m4Mul(tm, m4RotX(-Math.atan2(trailY - 0.08, trailLen)));
+          drawBox(tm, 0, 0, -trailLen * 0.5, 0.11, 0.14, trailLen, COL.oliveVN, 0.22);
+          drawBox(tm, side * 0.065, 0, -trailLen * 0.45, 0.025, 0.16, trailLen * 0.82, COL.oliveDark, 0.25);
+          const spadeY = trailOpen > 0.4 ? -0.16 : 0.10;
+          drawBox(tm, 0, spadeY, -trailLen + 0.04, 0.32, 0.28, 0.06, COL.oliveDark, 0.25, 0.35, 0, 0);
+        }
+
+        const upperMat = m4Mul(rootMat, m4Mul(m4Trans(0, axleY + 0.16 + explode * 0.25, 0), m4RotY(trav)));
+        drawCylY(upperMat, 0, 0, 0, 0.36, 0.10, COL.oliveDark, 0.3);
+        drawBox(upperMat, -0.24, 0.28, -0.05, 0.07, 0.48, 0.56, COL.oliveVN, 0.22);
+        drawBox(upperMat,  0.24, 0.28, -0.05, 0.07, 0.48, 0.56, COL.oliveVN, 0.22);
+        drawCylX(upperMat, -0.34, 0.26, -0.22, 0.13, 0.025, COL.darkSteel, 0.45);
+        drawBox(upperMat, -0.32, 0.62, -0.08, 0.06, 0.28, 0.06, COL.darkSteel, 0.45);
+        drawCylZ(upperMat, -0.32, 0.77, -0.06, 0.036, 0.16, COL.steel, 0.55);
+
+        const shieldMat = m4Mul(upperMat, m4Trans(0, 0.42, 0.28 + explode * 0.42));
+        drawBox(shieldMat, -0.46, 0.06, 0, 0.58, 0.92, 0.035, COL.oliveVN, 0.28, -0.32, 0.10, 0);
+        drawBox(shieldMat,  0.46, 0.06, 0, 0.58, 0.92, 0.035, COL.oliveVN, 0.28, -0.32, -0.10, 0);
+        drawBox(shieldMat, 0, -0.42, 0.08, 1.38, 0.24, 0.03, COL.oliveDark, 0.22, 0.12, 0, 0);
+        drawBox(shieldMat, 0, 0.46, -0.11, 0.44, 0.16, 0.035, COL.oliveVN, 0.28, -0.32, 0, 0);
+
+        const cradleMat = m4Mul(upperMat, m4Mul(m4Trans(0, 0.48 + explode * 0.35, 0.02), m4RotX(-elev)));
+        drawBox(cradleMat, 0, 0, 0.35, 0.24, 0.24, 1.45, COL.oliveDark, 0.26);
+        drawCylZ(cradleMat, 0, 0.165, 0.32, 0.068, 1.32, COL.oliveVN, 0.36);
+        drawCylZ(cradleMat, 0, -0.155, 0.38, 0.065, 1.48, COL.oliveVN, 0.36);
+
+        const barrelMat = m4Mul(cradleMat, m4Trans(0, 0, -recoil + explode * 0.55));
+        drawCylZ(barrelMat, 0, 0, 0.28, 0.098, 1.05, COL.gunmetal, 0.45);
+        drawCylZ(barrelMat, 0, 0, 1.48, 0.084, 1.42, COL.gunmetal, 0.52, MESH.taper);
+        drawCylZ(barrelMat, 0, 0, 2.18, 0.072, 0.08, COL.darkSteel, 0.55);
+        drawCylZ(barrelMat, 0, 0, 2.225, 0.052, 0.015, [0.02,0.02,0.02], 0.05);
+        drawBox(barrelMat, 0, 0, -0.34, 0.22, 0.22, 0.26, COL.darkSteel, 0.48);
+
+        if (flash > 0.01) {
+          drawMesh(MESH.cone, m4Mul(barrelMat, m4Mul(m4Trans(0,0,2.35+(1-flash)*0.35), m4Scale(0.32*flash,0.32*flash,0.95*flash))), COL.flash, 0, 1.3);
+          drawMesh(MESH.sphere, m4Mul(barrelMat, m4Mul(m4Trans(0,0,2.28), m4Scale(0.24*flash,0.24*flash,0.24*flash))), [1,0.92,0.55], 0, 1.5);
+        }
+        if (showAmmo) {
+          const am = m4Mul(rootMat, m4Trans(1.48, 0, -0.85));
+          drawBox(am, 0, 0.16, 0, 0.72, 0.32, 0.44, COL.wood, 0.12);
+          drawBox(am, 0, 0.33, 0, 0.75, 0.04, 0.47, COL.woodDark, 0.12);
+          for (let i=0;i<3;i++) {
+            const sm = m4Mul(am, m4Mul(m4Trans(-0.18+i*0.18, 0, 0.42), m4RotX(-Math.PI/2)));
+            drawCylZ(sm, 0, 0, 0.20, 0.054, 0.40, COL.brass, 0.65);
+            drawCylZ(sm, 0, 0, 0.52, 0.052, 0.24, COL.oliveVN, 0.35);
+            drawCylZ(sm, 0, 0, 0.70, 0.052, 0.14, COL.oliveVN, 0.35, MESH.cone);
+          }
+        }
+        if (labelsOut) {
+          labelsOut.push(
+            { text: 'Nòng pháo 105mm (2,36m)', pos: transformPt(barrelMat, [0, 0.08, 1.65]) },
+            { text: 'Hệ thống hãm lùi & đẩy lên', pos: transformPt(cradleMat, [0, 0.20, 0.55]) },
+            { text: 'Khóa nòng', pos: transformPt(barrelMat, [0, 0.10, -0.38]) },
+            { text: 'Lá chắn thép nghiêng', pos: transformPt(shieldMat, [-0.52, 0.35, 0]) },
+            { text: 'Càng chữ V & Lưỡi cày', pos: transformPt(rootMat, [-0.95*trailOpen-0.25, 0.16, -2.55]) }
+          );
+        }
+        return { muzzleWorld: transformPt(barrelMat, [0,0,2.28]), dirWorld: [barrelMat[8], barrelMat[9], barrelMat[10]] };
+      }
+
+      function drawArtillery155(rootMat, opts, labelsOut) {
+        const { elevDeg, travDeg, trailOpen, explode, recoil, flash, showAmmo } = opts;
+        const elev = elevDeg * Math.PI / 180, trav = travDeg * Math.PI / 180;
+        const trailAngle = 0.08 + trailOpen * 0.42;
+        const wheelR = 0.58, axleY = wheelR + (trailOpen > 0.5 ? 0.04 : 0), trackHalf = 1.12 + explode * 0.42;
+
+        drawCylX(rootMat, 0, axleY, 0, 0.09, trackHalf * 2, COL.oliveDark, 0.32);
+        drawBox(rootMat, 0, axleY + 0.05, 0, 1.15, 0.24, 0.38, COL.oliveFR, 0.22);
+        drawWheel(rootMat, -trackHalf, axleY, 0, wheelR, 0.36, COL.oliveFR);
+        drawWheel(rootMat,  trackHalf, axleY, 0, wheelR, 0.36, COL.oliveFR);
+
+        const jackDrop = trailOpen * 0.52;
+        drawBox(rootMat, 0, 0.56 - jackDrop, 0.36, 0.88, 0.09, 0.74, COL.darkSteel, 0.35);
+        drawCylY(rootMat, 0, 0.38 - jackDrop * 0.5, 0.36, 0.075, 0.48, COL.steel, 0.45);
+
+        const trailLen = 3.75, trailY = axleY - 0.04;
+        for (const side of [-1, 1]) {
+          let tm = m4Mul(rootMat, m4Trans(side * 0.28, trailY, -0.18 - explode * 0.75));
+          tm = m4Mul(tm, m4RotY(side * trailAngle));
+          tm = m4Mul(tm, m4RotX(-Math.atan2(trailY - 0.10, trailLen)));
+          drawBox(tm, 0, 0, -trailLen * 0.5, 0.18, 0.22, trailLen, COL.oliveFR, 0.22);
+          drawBox(tm, side * 0.10, 0, -trailLen * 0.48, 0.035, 0.25, trailLen * 0.85, COL.oliveDark, 0.26);
+          const spadeY = trailOpen > 0.4 ? -0.22 : 0.14;
+          drawBox(tm, 0, spadeY, -trailLen + 0.06, 0.48, 0.42, 0.08, COL.oliveDark, 0.28, 0.38, 0, 0);
+        }
+
+        const upperMat = m4Mul(rootMat, m4Mul(m4Trans(0, axleY + 0.22 + explode * 0.28, 0), m4RotY(trav)));
+        drawCylY(upperMat, 0, 0, 0, 0.48, 0.14, COL.oliveDark, 0.32);
+        drawBox(upperMat, -0.34, 0.38, -0.06, 0.10, 0.66, 0.78, COL.oliveFR, 0.24);
+        drawBox(upperMat,  0.34, 0.38, -0.06, 0.10, 0.66, 0.78, COL.oliveFR, 0.24);
+        const shMat = m4Mul(upperMat, m4Trans(0, 0.46, 0.28 + explode * 0.40));
+        drawBox(shMat, -0.52, 0, 0, 0.42, 0.72, 0.04, COL.oliveFR, 0.28, -0.22, 0.12, 0);
+        drawBox(shMat,  0.52, 0, 0, 0.42, 0.72, 0.04, COL.oliveFR, 0.28, -0.22, -0.12, 0);
+
+        for (const side of [-1, 1]) {
+          const eqM = m4Mul(upperMat, m4Mul(m4Trans(side * 0.42, 0.42, 0.18), m4RotX(0.45 - elev * 0.45)));
+          drawCylZ(eqM, 0, 0, 0, 0.085, 0.96, COL.darkSteel, 0.42);
+          drawCylZ(eqM, 0, 0, 0.50, 0.052, 0.32, COL.steel, 0.6);
+        }
+
+        const cradleMat = m4Mul(upperMat, m4Mul(m4Trans(0, 0.64 + explode * 0.40, 0.02), m4RotX(-elev)));
+        drawBox(cradleMat, 0, -0.04, 0.52, 0.38, 0.32, 1.95, COL.oliveDark, 0.28);
+        drawCylZ(cradleMat, -0.11, -0.22, 0.56, 0.082, 1.88, COL.oliveFR, 0.38);
+        drawCylZ(cradleMat,  0.11, -0.22, 0.56, 0.082, 1.88, COL.oliveFR, 0.38);
+        drawCylZ(cradleMat, 0, 0.20, 0.40, 0.078, 1.45, COL.oliveFR, 0.38);
+
+        const barrelMat = m4Mul(cradleMat, m4Trans(0, 0, -recoil + explode * 0.68));
+        drawCylZ(barrelMat, 0, 0, 0.42, 0.142, 1.42, COL.gunmetal, 0.46);
+        drawCylZ(barrelMat, 0, 0, 2.22, 0.122, 2.26, COL.gunmetal, 0.54, MESH.taper);
+        drawCylZ(barrelMat, 0, 0, 3.36, 0.105, 0.12, COL.darkSteel, 0.58);
+        drawCylZ(barrelMat, 0, 0, 3.425, 0.078, 0.02, [0.02,0.02,0.02], 0.05);
+        drawBox(barrelMat, 0, 0, -0.44, 0.34, 0.34, 0.36, COL.darkSteel, 0.48);
+
+        if (flash > 0.01) {
+          drawMesh(MESH.cone, m4Mul(barrelMat, m4Mul(m4Trans(0,0,3.60+(1-flash)*0.55), m4Scale(0.52*flash,0.52*flash,1.45*flash))), COL.flash, 0, 1.4);
+          drawMesh(MESH.sphere, m4Mul(barrelMat, m4Mul(m4Trans(0,0,3.48), m4Scale(0.38*flash,0.38*flash,0.38*flash))), [1,0.94,0.60], 0, 1.6);
+        }
+        if (showAmmo) {
+          const am = m4Mul(rootMat, m4Trans(1.75, 0, -1.05));
+          drawBox(am, 0, 0.05, 0, 0.85, 0.10, 0.58, COL.woodDark, 0.1);
+          for (let i=0;i<3;i++) {
+            const sm = m4Mul(am, m4Mul(m4Trans(-0.24+i*0.24, 0.10, -0.05), m4RotX(-Math.PI/2)));
+            drawCylZ(sm, 0, 0, 0.24, 0.078, 0.48, COL.oliveFR, 0.35);
+            drawCylZ(sm, 0, 0, 0.58, 0.078, 0.22, COL.oliveFR, 0.35, MESH.cone);
+          }
+          drawCylZ(m4Mul(am, m4Trans(0, 0.18, 0.42)), 0, 0, 0, 0.075, 0.46, COL.sand, 0.08);
+        }
+        if (labelsOut) {
+          labelsOut.push(
+            { text: 'Nòng trọng pháo 155mm (3,78m)', pos: transformPt(barrelMat, [0, 0.12, 2.55]) },
+            { text: 'Bộ cân bằng thủy khí kép', pos: transformPt(upperMat, [0.46, 0.62, 0.22]) },
+            { text: 'Đế kích nâng chịu lực giật', pos: transformPt(rootMat, [0, 0.15, 0.55]) },
+            { text: 'Càng hộp thép & Lưỡi cày lớn', pos: transformPt(rootMat, [-1.25*trailOpen-0.35, 0.20, -3.35]) }
+          );
+        }
+        return { muzzleWorld: transformPt(barrelMat, [0,0,3.48]), dirWorld: [barrelMat[8], barrelMat[9], barrelMat[10]] };
+      }
+
+      return { gl, loc, MESH, drawMesh, drawBox, drawCylY, drawArtillery105, drawArtillery155 };
+    }
+
+    // =========================================================================
+    // 4. WEB AUDIO ARTILLERY SOUND
+    // =========================================================================
+    let audioCtx = null;
+    function playCannonBoom(isHeavy, enabled) {
+      if (!enabled) return;
+      try {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        const now = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator(), og = audioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(isHeavy ? 88 : 115, now);
+        osc.frequency.exponentialRampToValueAtTime(22, now + (isHeavy ? 0.55 : 0.38));
+        og.gain.setValueAtTime(isHeavy ? 0.9 : 0.7, now);
+        og.gain.exponentialRampToValueAtTime(0.001, now + (isHeavy ? 0.65 : 0.45));
+        osc.connect(og).connect(audioCtx.destination);
+        osc.start(now); osc.stop(now + 0.7);
+        const dur = isHeavy ? 1.3 : 0.95;
+        const buf = audioCtx.createBuffer(1, audioCtx.sampleRate * dur, audioCtx.sampleRate);
+        const data = buf.getChannelData(0);
+        for (let i=0;i<data.length;i++) data[i] = (Math.random()*2-1) * Math.exp(-i / (audioCtx.sampleRate*(isHeavy?0.34:0.24)));
+        const src = audioCtx.createBufferSource(); src.buffer = buf;
+        const flt = audioCtx.createBiquadFilter(); flt.type = 'lowpass';
+        flt.frequency.setValueAtTime(isHeavy ? 720 : 1050, now);
+        flt.frequency.exponentialRampToValueAtTime(110, now + dur);
+        const ng = audioCtx.createGain(); ng.gain.setValueAtTime(0.8, now); ng.gain.exponentialRampToValueAtTime(0.001, now + dur);
+        src.connect(flt).connect(ng).connect(audioCtx.destination);
+        src.start(now);
+      } catch (e) {}
+    }
+
+    // =========================================================================
+    // 5. VIEW 1: 3D WALKABLE MUSEUM ARCHITECTURE & FIRST-PERSON CONTROLLER
+    // =========================================================================
+    const museumGlCanvas = document.getElementById('museumGlCanvas');
+    const museumHudCanvas = document.getElementById('museumHudCanvas');
+    const museumHudCtx = museumHudCanvas.getContext('2d');
+    const minimapCanvas = document.getElementById('minimapCanvas');
+    const minimapCtx = minimapCanvas.getContext('2d');
+    const musR = createRenderer(museumGlCanvas, false);
+
+    const player = {
+      x: 0.0, y: 1.68, z: 9.2,
+      yaw: Math.PI, pitch: -0.04,
+      bob: 0,
+      target: null, // smooth teleport { x, z, yaw, pitch }
+      nearItem: null
+    };
+    const keys = { w:false, a:false, s:false, d:false, up:false, down:false, left:false, right:false };
+    const dpadState = { fwd:false, back:false, left:false, right:false };
+
+    function resizeMuseum() {
+      const wrap = document.getElementById('museumCanvasWrap');
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      museumGlCanvas.width = wrap.clientWidth * dpr;
+      museumGlCanvas.height = wrap.clientHeight * dpr;
+      museumHudCanvas.width = museumGlCanvas.width;
+      museumHudCanvas.height = museumGlCanvas.height;
+      musR?.gl.viewport(0, 0, museumGlCanvas.width, museumGlCanvas.height);
+    }
+
+    // Walkable region check (Lobby + Left Hall + Right Hall + Archway Corridors)
+    function isWalkable(x, z) {
+      const inLobby = (x >= -5.7 && x <= 5.7 && z >= -5.6 && z <= 10.6);
+      const inLeft  = (x >= -21.6 && x <= -7.2 && z >= -6.6 && z <= 6.6);
+      const inRight = (x >= 7.2 && x <= 21.6 && z >= -6.6 && z <= 6.6);
+      const inArch  = (x >= -8.0 && x <= 8.0 && z >= -2.1 && z <= 2.1);
+      if (!(inLobby || inLeft || inRight || inArch)) return false;
+
+      // Pedestal collision keep-outs
+      if (Math.hypot(x - 0, z - 1.2) < 1.85) return false;          // Lobby center table
+      if (Math.hypot(x - (-14.5), z - 0.0) < 2.85) return false;    // 105mm pedestal
+      if (Math.hypot(x - 14.5, z - 0.0) < 3.35) return false;       // 155mm pedestal
+      return true;
+    }
+
+    function teleportTo(x, z, yaw, pitch = -0.05) {
+      player.target = { x, z, yaw, pitch };
+    }
+
+    function drawMuseumArchitecture(R, timeSec) {
+      const I = m4Identity();
+      const H = 5.4;
+
+      // ---- 1. FLOORS (LOBBY + LEFT HALL + RIGHT HALL) ----
+      R.drawBox(I, 0, -0.05, 2.5, 13.4, 0.1, 18.4, COL.marbleFloor, 0.32);
+      R.drawBox(I, -14.5, -0.05, 0, 16.4, 0.1, 15.4, COL.marbleFloor, 0.30);
+      R.drawBox(I,  14.5, -0.05, 0, 16.4, 0.1, 15.4, COL.marbleFloor, 0.30);
+
+      // Decorative floor tile border strips
+      R.drawBox(I, 0, 0.004, 2.5, 11.4, 0.008, 16.4, COL.marbleTile, 0.25);
+      R.drawBox(I, -14.5, 0.004, 0, 14.4, 0.008, 13.4, COL.marbleTile, 0.25);
+      R.drawBox(I,  14.5, 0.004, 0, 14.4, 0.008, 13.4, COL.marbleTile, 0.25);
+
+      // Red Ceremonial Carpet (Entrance -> Lobby -> Left & Right Archways)
+      R.drawBox(I, 0, 0.012, 6.2, 2.2, 0.012, 9.6, COL.carpetRed, 0.05);
+      R.drawBox(I, 0, 0.012, 0.0, 22.0, 0.012, 2.0, COL.carpetRed, 0.05);
+      // Gold carpet trim
+      R.drawBox(I, -1.16, 0.013, 6.2, 0.08, 0.012, 9.6, COL.gold, 0.4);
+      R.drawBox(I,  1.16, 0.013, 6.2, 0.08, 0.012, 9.6, COL.gold, 0.4);
+
+      // ---- 2. CEILINGS & OVERHEAD LIGHT PANELS ----
+      R.drawBox(I, 0, H, 2.5, 13.6, 0.2, 18.6, COL.ceiling, 0.05);
+      R.drawBox(I, -14.5, H, 0, 16.6, 0.2, 15.6, COL.ceiling, 0.05);
+      R.drawBox(I,  14.5, H, 0, 16.6, 0.2, 15.6, COL.ceiling, 0.05);
+
+      // Glowing Ceiling Light Strips (Lobby + 2 Halls)
+      for (const lz of [-2.5, 3.0, 7.8]) {
+        R.drawBox(I, 0, H - 0.12, lz, 4.4, 0.06, 0.42, COL.warmLight, 0, 0,0,0, 1.1);
+      }
+      for (const hx of [-14.5, 14.5]) {
+        R.drawBox(I, hx, H - 0.12, 0, 4.2, 0.06, 4.2, COL.warmLight, 0, 0,0,0, 0.95);
+        R.drawBox(I, hx, H - 0.14, 0, 3.4, 0.08, 3.4, COL.ceiling, 0.1);
+        R.drawBox(I, hx, H - 0.12, -5.0, 6.0, 0.06, 0.32, COL.warmLight, 0, 0,0,0, 0.9);
+        R.drawBox(I, hx, H - 0.12,  5.0, 6.0, 0.06, 0.32, COL.warmLight, 0, 0,0,0, 0.9);
+      }
+
+      // ---- 3. WALLS & ARCHWAYS ----
+      const wall = (x, z, sx, sz, col = COL.wallCream) => {
+        R.drawBox(I, x, H/2, z, sx, H, sz, col, 0.12);
+        // Baseboard molding
+        R.drawBox(I, x, 0.15, z, sx + 0.08, 0.30, sz + 0.08, COL.wallTrim, 0.2);
+      };
+      // Lobby North (Glory Wall) & South (Entrance)
+      wall(0, -6.5, 13.4, 0.35);
+      wall(0, 11.5, 13.4, 0.35);
+      // Lobby Left & Right divider walls with wide Archway opening (z: -2.8 to +2.8)
+      for (const sx of [-6.5, 6.5]) {
+        wall(sx, -5.0, 0.45, 4.4);
+        wall(sx,  7.2, 0.45, 8.8);
+        // Arch lintel above doorway (y from 4.0 to H)
+        R.drawBox(I, sx, 4.7, 0.0, 0.55, 1.4, 5.8, COL.wallTrim, 0.2);
+        // Accent glowing header bar over archway
+        const accent = sx < 0 ? COL.vnRed : COL.frBlue;
+        R.drawBox(I, sx, 4.05, 0.0, 0.62, 0.18, 5.8, accent, 0.2, 0,0,0, 0.65);
+      }
+
+      // Left Hall (Phần I VN) outer walls
+      wall(-22.5, 0, 0.35, 15.4);
+      wall(-14.5, -7.5, 16.4, 0.35);
+      wall(-14.5,  7.5, 16.4, 0.35);
+      // Red/Gold wall accent band in Phần I
+      R.drawBox(I, -22.28, 3.6, 0, 0.08, 0.14, 14.0, COL.vnRed, 0.2, 0,0,0, 0.6);
+
+      // Right Hall (Phần II FR) outer walls
+      wall(22.5, 0, 0.35, 15.4);
+      wall(14.5, -7.5, 16.4, 0.35);
+      wall(14.5,  7.5, 16.4, 0.35);
+      // Blue/Silver wall accent band in Phần II
+      R.drawBox(I, 22.28, 3.6, 0, 0.08, 0.14, 14.0, COL.frBlue, 0.2, 0,0,0, 0.6);
+
+      // Classical Museum Pillars in Lobby
+      for (const px of [-4.6, 4.6]) {
+        for (const pz of [-4.5, 4.8, 9.2]) {
+          R.drawCylY(I, px, H/2, pz, 0.30, H, COL.pillar, 0.28);
+          R.drawBox(I, px, 0.22, pz, 0.82, 0.44, 0.82, COL.wallTrim, 0.25);
+          R.drawBox(I, px, H - 0.22, pz, 0.82, 0.32, 0.82, COL.wallTrim, 0.25);
+        }
+      }
+
+      // ---- 4. LOBBY GLORY WALL & CENTER MINI-DIORAMA ----
+      // Red monumental backdrop on North Wall
+      R.drawBox(I, 0, 2.75, -6.26, 6.8, 3.9, 0.14, [0.56, 0.09, 0.10], 0.15);
+      R.drawBox(I, 0, 2.75, -6.28, 7.1, 4.15, 0.08, COL.gold, 0.55);
+      // 3D Rotating Glowing Golden Star!
+      let starM = m4Mul(m4Trans(0, 3.35, -5.92), m4RotY(Math.sin(timeSec * 0.8) * 0.25));
+      starM = m4Mul(starM, m4Scale(0.75, 0.75, 0.75));
+      R.drawMesh(R.MESH.star, starM, COL.gold, 0.7, 0.45);
+
+      // Center Lobby Pedestal (Miniature Dien Bien Phu Basin Table)
+      R.drawCylY(I, 0, 0.46, 1.2, 1.35, 0.92, COL.pedestal, 0.32);
+      R.drawCylY(I, 0, 0.94, 1.2, 1.40, 0.06, COL.gold, 0.55);
+      // Mini green valley & hills on top
+      R.drawCylY(I, 0, 0.99, 1.2, 1.18, 0.06, [0.22, 0.34, 0.18], 0.1);
+      R.drawMesh(R.MESH.cone, m4Mul(m4Trans(-0.45, 1.16, 1.0), m4Scale(0.32, 0.28, 0.32)), [0.26,0.38,0.20], 0.1);
+      R.drawMesh(R.MESH.cone, m4Mul(m4Trans( 0.42, 1.14, 1.45), m4Scale(0.28, 0.24, 0.28)), [0.26,0.38,0.20], 0.1);
+      // Mini victory flag in center
+      R.drawCylY(I, 0, 1.32, 1.2, 0.02, 0.65, COL.gold, 0.6);
+      R.drawBox(I, 0.18, 1.54, 1.2, 0.34, 0.22, 0.02, COL.vnRed, 0.1, 0,0,0, 0.3);
+
+      // ---- 5. EXHIBIT PEDESTALS + STANCHIONS + REAL 3D ARTILLERY ----
+      const drawPedestal = (x, z, w, d, accentCol) => {
+        R.drawBox(I, x, 0.175, z, w, 0.35, d, COL.pedestal, 0.30);
+        R.drawBox(I, x, 0.36, z, w + 0.08, 0.04, d + 0.08, accentCol, 0.45, 0,0,0, 0.35);
+        // 4 corner brass stanchion posts
+        const hx = w/2 + 0.32, hz = d/2 + 0.32;
+        for (const sx of [-hx, hx]) for (const sz of [-hz, hz]) {
+          R.drawCylY(I, x + sx, 0.45, z + sz, 0.035, 0.90, COL.gold, 0.65);
+          R.drawMesh(R.MESH.sphere, m4Mul(m4Trans(x+sx, 0.93, z+sz), m4Scale(0.055,0.055,0.055)), COL.gold, 0.7);
+        }
+        // Velvet rope bars connecting posts
+        R.drawBox(I, x, 0.78, z + hz, hx*2, 0.03, 0.03, accentCol, 0.1);
+        R.drawBox(I, x, 0.78, z - hz, hx*2, 0.03, 0.03, accentCol, 0.1);
+        R.drawBox(I, x + hx, 0.78, z, 0.03, 0.03, hz*2, accentCol, 0.1);
+        R.drawBox(I, x - hx, 0.78, z, 0.03, 0.03, hz*2, accentCol, 0.1);
+      };
+
+      // Pedestal #01: 105mm Howitzer (Phần I - Left Hall)
+      drawPedestal(-14.5, 0.0, 4.4, 5.2, COL.gold);
+      const m105Root = m4Mul(m4Trans(-14.5, 0.38, 0.0), m4RotY(0.75));
+      R.drawArtillery105(m105Root, { elevDeg: 18, travDeg: 0, trailOpen: 1, explode: 0, recoil: 0, flash: 0, showAmmo: true }, null);
+
+      // Pedestal #02: 155mm Heavy Howitzer (Phần II - Right Hall)
+      drawPedestal(14.5, 0.0, 5.2, 6.4, COL.frBlue);
+      const m155Root = m4Mul(m4Trans(14.5, 0.38, 0.0), m4RotY(-0.75));
+      R.drawArtillery155(m155Root, { elevDeg: 16, travDeg: 0, trailOpen: 1, explode: 0, recoil: 0, flash: 0, showAmmo: true }, null);
+
+      // Upcoming placeholder display pedestals in corners of both halls
+      for (const [ux, uz, col] of [
+        [-19.2, -5.0, COL.vnRed], [-19.2, 5.0, COL.vnRed],
+        [ 19.2, -5.0, COL.frBlue], [ 19.2, 5.0, COL.frBlue]
+      ]) {
+        R.drawBox(I, ux, 0.45, uz, 2.2, 0.90, 1.8, COL.pedestal, 0.25);
+        R.drawBox(I, ux, 0.92, uz, 2.28, 0.05, 1.88, col, 0.4, 0,0,0, 0.25);
+        // Glass display case frame
+        R.drawBox(I, ux, 1.65, uz, 1.9, 1.4, 1.5, [0.4, 0.6, 0.8], 0.5, 0,0,0, 0.05, 0.16);
+      }
+    }
+
+    // 3D Museum Floating Signage & Clickable Plaques
+    const MUSEUM_SIGNS = [
+      { pos: [0, 4.45, -6.0], text: '★ BẢO TÀNG SỐ — CHIẾN DỊCH ĐIỆN BIÊN PHỦ (1954) ★', style: 'gold' },
+      { pos: [0, 1.95, 1.2], text: 'Sa bàn Trung tâm Mường Thanh', style: 'sub' },
+      { pos: [-6.4, 3.55, 0.0], text: '← PHẦN I: KHÍ TÀI QĐND VIỆT NAM', style: 'vn' },
+      { pos: [ 6.4, 3.55, 0.0], text: 'PHẦN II: KHÍ TÀI QUÂN ĐỘI PHÁP →', style: 'fr' },
+      { pos: [-14.5, 2.75, 0.0], text: '🎯 LỰU PHÁO 105mm M2A1 (ĐĐ 351)', style: 'exhibit', item: 'm105' },
+      { pos: [ 14.5, 3.25, 0.0], text: '🎯 TRỌNG PHÁO 155mm M114 (M1)', style: 'exhibit', item: 'm155' },
+      { pos: [-19.2, 2.55, -5.0], text: 'Pháo cao xạ 37mm (Sắp trưng bày)', style: 'soon' },
+      { pos: [-19.2, 2.55,  5.0], text: 'Xe đạp thồ hậu cần (Sắp trưng bày)', style: 'soon' },
+      { pos: [ 19.2, 2.55, -5.0], text: 'Xe tăng M24 Chaffee (Sắp trưng bày)', style: 'soon' },
+      { pos: [ 19.2, 2.55,  5.0], text: 'Máy bay C-47 Skytrain (Sắp trưng bày)', style: 'soon' }
+    ];
+
+    function drawMuseumHUD(vp) {
+      const w = museumHudCanvas.width, h = museumHudCanvas.height;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      museumHudCtx.clearRect(0, 0, w, h);
+
+      for (const s of MUSEUM_SIGNS) {
+        const pr = project(vp, s.pos, w, h);
+        if (!pr || pr.dist > 26 || pr.x < -80 || pr.x > w + 80 || pr.y < 10 || pr.y > h - 10) continue;
+
+        const isBig = s.style === 'gold' || s.style === 'vn' || s.style === 'fr' || s.style === 'exhibit';
+        museumHudCtx.font = `${isBig ? '700' : '600'} ${(isBig ? 12.5 : 10.5) * dpr}px "Segoe UI", Arial, sans-serif`;
+        const tw = museumHudCtx.measureText(s.text).width;
+        const padX = 10 * dpr, bh = (isBig ? 24 : 19) * dpr;
+        const bx = pr.x - tw/2 - padX, by = pr.y - bh/2;
+
+        museumHudCtx.fillStyle =
+          s.style === 'vn' ? 'rgba(153, 27, 27, 0.88)' :
+          s.style === 'fr' ? 'rgba(29, 78, 216, 0.88)' :
+          s.style === 'gold' ? 'rgba(120, 53, 15, 0.90)' :
+          s.style === 'exhibit' ? 'rgba(6, 78, 59, 0.92)' :
+          'rgba(15, 23, 42, 0.78)';
+        museumHudCtx.strokeStyle =
+          s.style === 'gold' || s.style === 'exhibit' ? '#fbbf24' :
+          s.style === 'vn' ? '#fca5a5' :
+          s.style === 'fr' ? '#93c5fd' : '#475569';
+        museumHudCtx.lineWidth = 1.3 * dpr;
+
+        museumHudCtx.beginPath();
+        museumHudCtx.roundRect(bx, by, tw + padX * 2, bh, 6 * dpr);
+        museumHudCtx.fill();
+        museumHudCtx.stroke();
+
+        museumHudCtx.fillStyle = s.style === 'soon' ? '#94a3b8' : '#ffffff';
+        museumHudCtx.fillText(s.text, bx + padX, by + bh * 0.69);
+      }
+
+      // Update Zone label
+      const zLbl = document.getElementById('currentZoneLabel');
+      const zone = player.x < -6.5 ? 'vn' : player.x > 6.5 ? 'fr' : 'lobby';
+      zLbl.textContent =
+        zone === 'vn' ? '📍 Đang ở: Phòng Phần I — Khí tài QĐND Việt Nam' :
+        zone === 'fr' ? '📍 Đang ở: Phòng Phần II — Khí tài Quân đội Pháp' :
+        '📍 Đang ở: Sảnh Chính Bảo Tàng';
+      document.getElementById('navLobby').classList.toggle('active', zone === 'lobby');
+      document.getElementById('navVN').classList.toggle('active', zone === 'vn');
+      document.getElementById('navFR').classList.toggle('active', zone === 'fr');
+
+      // Draw 2D Minimap
+      const mc = minimapCtx, mw = minimapCanvas.width, mh = minimapCanvas.height;
+      mc.clearRect(0, 0, mw, mh);
+      const mapX = x => (x + 24) / 48 * mw;
+      const mapY = z => (z + 9) / 22 * mh;
+
+      // Rooms
+      mc.fillStyle = '#1e293b';
+      mc.fillRect(mapX(-6.5), mapY(-6.5), mapX(6.5)-mapX(-6.5), mapY(11.5)-mapY(-6.5)); // Lobby
+      mc.fillStyle = 'rgba(220, 38, 38, 0.25)';
+      mc.fillRect(mapX(-22.5), mapY(-7.5), mapX(-6.5)-mapX(-22.5), mapY(7.5)-mapY(-7.5)); // VN
+      mc.fillStyle = 'rgba(37, 99, 235, 0.25)';
+      mc.fillRect(mapX(6.5), mapY(-7.5), mapX(22.5)-mapX(6.5), mapY(7.5)-mapY(-7.5)); // FR
+
+      mc.strokeStyle = '#475569'; mc.lineWidth = 1;
+      mc.strokeRect(mapX(-6.5), mapY(-6.5), mapX(6.5)-mapX(-6.5), mapY(11.5)-mapY(-6.5));
+      mc.strokeRect(mapX(-22.5), mapY(-7.5), mapX(-6.5)-mapX(-22.5), mapY(7.5)-mapY(-7.5));
+      mc.strokeRect(mapX(6.5), mapY(-7.5), mapX(22.5)-mapX(6.5), mapY(7.5)-mapY(-7.5));
+
+      // Exhibit dots
+      mc.fillStyle = '#fbbf24';
+      mc.beginPath(); mc.arc(mapX(-14.5), mapY(0), 4, 0, Math.PI*2); mc.fill();
+      mc.fillStyle = '#38bdf8';
+      mc.beginPath(); mc.arc(mapX(14.5), mapY(0), 4, 0, Math.PI*2); mc.fill();
+
+      // Player position + View cone
+      const px = mapX(player.x), py = mapY(player.z);
+      const fx = Math.sin(player.yaw), fz = Math.cos(player.yaw);
+      mc.beginPath();
+      mc.moveTo(px, py);
+      mc.lineTo(px + (fx*14 - fz*6), py + (fz*14 + fx*6));
+      mc.lineTo(px + (fx*14 + fz*6), py + (fz*14 - fx*6));
+      mc.closePath();
+      mc.fillStyle = 'rgba(16, 185, 129, 0.45)';
+      mc.fill();
+
+      mc.beginPath(); mc.arc(px, py, 3.5, 0, Math.PI*2);
+      mc.fillStyle = '#10b981'; mc.fill();
+      mc.strokeStyle = '#fff'; mc.lineWidth = 1.2; mc.stroke();
+    }
+
+    // Museum Look & Drag
+    const musWrap = document.getElementById('museumCanvasWrap');
+    let mDrag = false, mLx = 0, mLy = 0;
+    musWrap.addEventListener('pointerdown', e => { mDrag = true; mLx = e.clientX; mLy = e.clientY; player.target = null; musWrap.setPointerCapture(e.pointerId); });
+    musWrap.addEventListener('pointermove', e => {
+      if (!mDrag) return;
+      const dx = e.clientX - mLx, dy = e.clientY - mLy; mLx = e.clientX; mLy = e.clientY;
+      player.yaw -= dx * 0.0055;
+      player.pitch = Math.max(-0.55, Math.min(0.65, player.pitch - dy * 0.0045));
+    });
+    musWrap.addEventListener('pointerup', () => mDrag = false);
+
+    // D-pad controls
+    document.querySelectorAll('.dpad-btn').forEach(btn => {
+      const dir = btn.dataset.move;
+      const on = () => { dpadState[dir] = true; player.target = null; };
+      const off = () => { dpadState[dir] = false; };
+      btn.addEventListener('pointerdown', on);
+      btn.addEventListener('pointerup', off);
+      btn.addEventListener('pointerleave', off);
+      btn.addEventListener('pointercancel', off);
+    });
+
+    // =========================================================================
+    // 6. VIEW SWITCHING & QR MODAL
+    // =========================================================================
+    let activeView = 'museum';
+    let currentQRItem = 'm105';
+
+    function switchView(name) {
+      activeView = name;
+      document.getElementById('viewMuseum').classList.toggle('active', name === 'museum');
+      document.getElementById('viewStudio').classList.toggle('active', name === 'studio');
+      document.getElementById('viewAR').classList.toggle('active', name === 'ar');
+      if (name !== 'ar') stopARCamera();
+      if (name === 'museum') resizeMuseum();
+      if (name === 'studio') resizeStudio();
+      if (name === 'ar') resizeAR();
+    }
+
+    function computeARUrl(itemId) {
+      const base = (location.protocol === 'https:' || location.hostname === 'localhost')
+        ? (location.origin + location.pathname) : DEFAULT_GITHUB_BASE;
+      return (!itemId || itemId === 'museum') ? base : `${base}?mode=ar&item=${encodeURIComponent(itemId)}`;
+    }
+
+    function openQRModal(itemId) {
+      currentQRItem = itemId || 'm105';
+      const isMus = currentQRItem === 'museum';
+      const art = isMus ? null : getArtifact(currentQRItem);
+      document.getElementById('qrModalTitle').textContent = isMus ? '📱 Mã QR Bảo Tàng Số 3D' : `📱 Trải nghiệm AR: ${art.name}`;
+      document.getElementById('qrModalSub').textContent = isMus
+        ? 'Học sinh quét mã để vào tham quan Bảo tàng số 3D & AR trên điện thoại.'
+        : 'Quét mã QR bằng điện thoại để đặt khí tài 3D ngay trên bàn học qua Camera AR.';
+      document.getElementById('qrCaption').textContent = isMus ? 'Quét để vào Bảo tàng số Điện Biên Phủ' : `Quét để đặt ${art.name} (AR)`;
+      const url = computeARUrl(currentQRItem);
+      document.getElementById('qrUrlInput').value = url;
+      QR.renderToCanvas(document.getElementById('qrCanvas'), url);
+      document.getElementById('btnLaunchARHere').style.display = isMus ? 'none' : 'inline-flex';
+      document.getElementById('qrModal').classList.add('open');
+    }
+
+    document.getElementById('qrUrlInput').addEventListener('input', e => { if (e.target.value.trim()) QR.renderToCanvas(document.getElementById('qrCanvas'), e.target.value.trim()); });
+    document.getElementById('btnCopyQRUrl').addEventListener('click', () => {
+      const inp = document.getElementById('qrUrlInput'); inp.select();
+      navigator.clipboard?.writeText(inp.value).catch(()=>{});
+      const b = document.getElementById('btnCopyQRUrl'); b.textContent = '✓ Đã chép'; setTimeout(() => b.textContent = '📋 Chép', 1500);
+    });
+    document.getElementById('btnCloseQR').addEventListener('click', () => document.getElementById('qrModal').classList.remove('open'));
+    document.getElementById('qrModal').addEventListener('click', e => { if (e.target.id === 'qrModal') e.currentTarget.classList.remove('open'); });
+    document.getElementById('btnLaunchARHere').addEventListener('click', () => {
+      document.getElementById('qrModal').classList.remove('open');
+      openAR(currentQRItem === 'compare' ? 'm105' : currentQRItem);
+    });
+
+    // =========================================================================
+    // 7. VIEW 2: STUDIO 3D CONTROLLER (CÁCH 1)
+    // =========================================================================
+    const glCanvas = document.getElementById('glCanvas');
+    const hudCanvas = document.getElementById('hudCanvas');
+    const hudCtx = hudCanvas.getContext('2d');
+    const studioR = createRenderer(glCanvas, false);
+
+    const st = {
+      item: 'm105', elevDeg: 18, travDeg: 0, trailOpen: 1.0, explode: 0,
+      showLabels: true, showAmmo: true, showTrajectory: true, autoSpin: false, autoFire: false, soundOn: true,
+      cam: { yaw: 0.72, pitch: 0.34, dist: 7.4, tx: 0, ty: 1.05, tz: -0.2 }, targetCam: null,
+      r105: 0, rv105: 0, r155: 0, rv155: 0, f105: 0, f155: 0, shake: 0,
+      smokes: [], shells: [], lastAuto: 0,
+      muz105: { muzzleWorld:[0,1.5,2.2], dirWorld:[0,0.3,0.95] },
+      muz155: { muzzleWorld:[0,1.8,3.4], dirWorld:[0,0.3,0.95] }
+    };
+    const PRESETS = {
+      iso: { yaw: 0.72, pitch: 0.34, dist: 7.4, tx: 0, ty: 1.05, tz: -0.2 },
+      side: { yaw: 1.57, pitch: 0.14, dist: 7.2, tx: 0, ty: 1.05, tz: -0.3 },
+      front: { yaw: 0.0, pitch: 0.18, dist: 6.8, tx: 0, ty: 1.1, tz: 0 },
+      top: { yaw: 0.0, pitch: 1.48, dist: 8.6, tx: 0, ty: 0.4, tz: -0.5 },
+      breech: { yaw: 2.55, pitch: 0.28, dist: 3.6, tx: 0, ty: 1.15, tz: -0.8 }
+    };
+
+    function resizeStudio() {
+      const w = document.getElementById('viewportWrap'), dpr = Math.min(window.devicePixelRatio || 1, 2);
+      glCanvas.width = w.clientWidth * dpr; glCanvas.height = w.clientHeight * dpr;
+      hudCanvas.width = glCanvas.width; hudCanvas.height = glCanvas.height;
+      studioR?.gl.viewport(0, 0, glCanvas.width, glCanvas.height);
+    }
+
+    function updateStudioUI() {
+      const art = getArtifact(st.item);
+      document.getElementById('studioTitle').textContent = art.name;
+      document.getElementById('studioSub').textContent = `${art.code} • Tỷ lệ 1:1 (mét)`;
+      document.getElementById('hudModel').textContent = art.name;
+      document.getElementById('hudElev').textContent = `${st.elevDeg>=0?'+':''}${st.elevDeg.toFixed(1)}°`;
+      document.getElementById('hudTrav').textContent = `${st.travDeg>=0?'+':''}${st.travDeg.toFixed(1)}°`;
+      document.getElementById('hudDeploy').textContent = st.trailOpen>0.7?'Chiến đấu':st.trailOpen<0.2?'Hành quân':'Đang mở...';
+      const rangeKm = Math.max(0.4, art.maxRangeKm * Math.sin(Math.min(Math.PI/2, Math.max(0,st.elevDeg)*Math.PI/90)));
+      document.getElementById('hudRange').textContent = `${rangeKm.toFixed(2)} km`;
+      document.getElementById('valElev').textContent = `${st.elevDeg>=0?'+':''}${st.elevDeg}°`;
+      document.getElementById('valTrav').textContent = `${st.travDeg>=0?'+':''}${st.travDeg}°`;
+      document.getElementById('valTrail').textContent = `${Math.round(st.trailOpen*100)}%`;
+      document.getElementById('valExplode').textContent = `${Math.round(st.explode*100)}%`;
+      document.getElementById('specTable').innerHTML = art.specRows.map(([k,v])=>`<tr><th>${k}</th><td>${v}</td></tr>`).join('');
+      document.getElementById('historyNote').innerHTML = art.history;
+      document.querySelectorAll('.studio-switch').forEach(b => b.classList.toggle('active', b.dataset.item === st.item));
+    }
+
+    function openStudio(itemId) {
+      st.item = itemId || 'm105';
+      const sc = st.item==='compare'?1.45:st.item==='m155'?1.24:1.0;
+      st.targetCam = { ...PRESETS.iso, dist: PRESETS.iso.dist * sc };
+      switchView('studio');
+      updateStudioUI();
+    }
+
+    function spawnStudioBlast(info, scale) {
+      const m = info.muzzleWorld, d = info.dirWorld, dl = Math.hypot(d[0],d[1],d[2])||1;
+      for (let i=0;i<11;i++) {
+        const spd = (1.6+Math.random()*3.6)*scale;
+        st.smokes.push({ x:m[0],y:m[1],z:m[2], vx:d[0]/dl*spd+(Math.random()-.5)*1.4, vy:d[1]/dl*spd+0.5, vz:d[2]/dl*spd+(Math.random()-.5)*1.4, r:0.14*scale, life:1 });
+      }
+      st.shells.push({ x:m[0],y:m[1],z:m[2], vx:d[0]/dl*22, vy:d[1]/dl*22, vz:d[2]/dl*22, life:1.6, scale });
+    }
+    function fireStudio() {
+      if (st.item==='m105'||st.item==='compare') { st.rv105=5.4; st.f105=1; spawnStudioBlast(st.muz105,1); playCannonBoom(false,st.soundOn); }
+      if (st.item==='m155'||st.item==='compare') { setTimeout(()=>{ st.rv155=6.2; st.f155=1; spawnStudioBlast(st.muz155,1.4); playCannonBoom(true,st.soundOn); }, st.item==='compare'?220:0); }
+      st.shake = 0.08;
+    }
+
+    const wrap = document.getElementById('viewportWrap');
+    let dragS=false, btnS=0, lxS=0, lyS=0;
+    wrap.addEventListener('contextmenu', e => e.preventDefault());
+    wrap.addEventListener('pointerdown', e => { dragS=true; btnS=e.button; lxS=e.clientX; lyS=e.clientY; st.targetCam=null; wrap.setPointerCapture(e.pointerId); });
+    wrap.addEventListener('pointermove', e => {
+      if (!dragS) return;
+      const dx=e.clientX-lxS, dy=e.clientY-lyS; lxS=e.clientX; lyS=e.clientY;
+      if (btnS===2||e.shiftKey) { const p=st.cam.dist*0.0014; st.cam.tx-=dx*Math.cos(st.cam.yaw)*p; st.cam.tz+=dx*Math.sin(st.cam.yaw)*p; st.cam.ty+=dy*p; }
+      else { st.cam.yaw-=dx*0.007; st.cam.pitch=Math.max(0.05,Math.min(1.52,st.cam.pitch+dy*0.006)); }
+    });
+    wrap.addEventListener('pointerup', () => dragS=false);
+    wrap.addEventListener('wheel', e => { e.preventDefault(); st.targetCam=null; st.cam.dist=Math.max(2.4,Math.min(22,st.cam.dist*(1+e.deltaY*0.001))); }, { passive: false });
+
+    // =========================================================================
+    // 8. VIEW 3: WEBAR ENGINE (CÁCH 2)
+    // =========================================================================
+    const arVideo = document.getElementById('arVideo');
+    const arFallbackBg = document.getElementById('arFallbackBg');
+    const arGlCanvas = document.getElementById('arGlCanvas');
+    const arR = createRenderer(arGlCanvas, true);
+    const ar = { item:'m105', stream:null, facingMode:'environment', yaw:0.65, pitch:0.34, scale:1.0, elevDeg:18, recoil:0, rvel:0, flash:0, smokes:[], muz:{muzzleWorld:[0,1.5,2.2],dirWorld:[0,0.3,0.95]} };
+
+    function resizeAR() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      arGlCanvas.width = window.innerWidth * dpr; arGlCanvas.height = window.innerHeight * dpr;
+      arR?.gl.viewport(0, 0, arGlCanvas.width, arGlCanvas.height);
+    }
+    function stopARCamera() { if (ar.stream) { ar.stream.getTracks().forEach(t=>t.stop()); ar.stream=null; } arVideo.srcObject=null; }
+    async function startARCamera() {
+      stopARCamera();
+      const ban=document.getElementById('arStatusBanner'), txt=document.getElementById('arStatusText'), btnD=document.getElementById('btnAREnableDemo'), dot=document.getElementById('arDot');
+      arFallbackBg.style.display='none'; arVideo.style.display='block'; ban.style.display='flex'; btnD.style.display='none';
+      txt.textContent = 'Đang xin quyền mở Camera AR...';
+      if (!navigator.mediaDevices?.getUserMedia) { txt.textContent='Thiết bị chưa hỗ trợ Camera (cần HTTPS trên điện thoại).'; btnD.style.display='inline-flex'; dot.style.background='#f59e0b'; return; }
+      try {
+        const s = await navigator.mediaDevices.getUserMedia({ video:{ facingMode:{ideal:ar.facingMode}, width:{ideal:1280}, height:{ideal:720} }, audio:false });
+        ar.stream=s; arVideo.srcObject=s; await arVideo.play(); ban.style.display='none'; dot.style.background='#10b981';
+      } catch (e) {
+        txt.textContent = 'Không mở được Camera (file offline hoặc chưa cấp quyền). Bật nền mô phỏng bàn học để xem ngay!';
+        btnD.style.display='inline-flex'; dot.style.background='#f59e0b';
+      }
+    }
+    function openAR(itemId) {
+      ar.item = itemId==='m155'?'m155':'m105';
+      document.getElementById('arTitle').textContent = `AR • ${getArtifact(ar.item).name}`;
+      ar.yaw=0.65; ar.pitch=0.34; ar.scale=1.0; ar.elevDeg=18;
+      document.getElementById('slARScale').value=100; document.getElementById('valARScale').textContent='100%';
+      document.getElementById('slARElev').value=18; document.getElementById('valARElev').textContent='+18°';
+      switchView('ar'); startARCamera();
+    }
+    function fireAR() {
+      ar.rvel = ar.item==='m155'?6.2:5.4; ar.flash=1; playCannonBoom(ar.item==='m155',true);
+      const m=ar.muz.muzzleWorld, d=ar.muz.dirWorld, dl=Math.hypot(d[0],d[1],d[2])||1;
+      for (let i=0;i<10;i++) { const s=1.5+Math.random()*3; ar.smokes.push({x:m[0],y:m[1],z:m[2],vx:d[0]/dl*s+(Math.random()-.5)*1.2,vy:d[1]/dl*s+0.5,vz:d[2]/dl*s+(Math.random()-.5)*1.2,r:0.15,life:1}); }
+    }
+
+    const arPtrs = new Map(); let lastPinch = null;
+    arGlCanvas.addEventListener('pointerdown', e => { arPtrs.set(e.pointerId,{x:e.clientX,y:e.clientY}); arGlCanvas.setPointerCapture(e.pointerId); });
+    arGlCanvas.addEventListener('pointermove', e => {
+      if (!arPtrs.has(e.pointerId)) return;
+      const p=arPtrs.get(e.pointerId), dx=e.clientX-p.x, dy=e.clientY-p.y; arPtrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
+      if (arPtrs.size===1) { ar.yaw-=dx*0.009; ar.pitch=Math.max(0.08,Math.min(1.25,ar.pitch+dy*0.007)); }
+      else if (arPtrs.size===2) {
+        const pts=[...arPtrs.values()], d=Math.hypot(pts[0].x-pts[1].x,pts[0].y-pts[1].y);
+        if (lastPinch!==null) { ar.scale=Math.max(0.35,Math.min(2,ar.scale*(d/(lastPinch||1)))); document.getElementById('slARScale').value=Math.round(ar.scale*100); document.getElementById('valARScale').textContent=`${Math.round(ar.scale*100)}%`; }
+        lastPinch=d;
+      }
+    });
+    const endAR = e => { arPtrs.delete(e.pointerId); if (arPtrs.size<2) lastPinch=null; };
+    arGlCanvas.addEventListener('pointerup', endAR); arGlCanvas.addEventListener('pointercancel', endAR);
+    arGlCanvas.addEventListener('wheel', e => { e.preventDefault(); ar.scale=Math.max(0.35,Math.min(2,ar.scale*(1-e.deltaY*0.001))); document.getElementById('slARScale').value=Math.round(ar.scale*100); document.getElementById('valARScale').textContent=`${Math.round(ar.scale*100)}%`; }, { passive: false });
+
+    document.getElementById('btnARSnap').addEventListener('click', () => {
+      const c=document.createElement('canvas'); c.width=arGlCanvas.width; c.height=arGlCanvas.height;
+      const ctx=c.getContext('2d');
+      if (ar.stream && arVideo.videoWidth>0) {
+        const sc=Math.max(c.width/arVideo.videoWidth, c.height/arVideo.videoHeight);
+        const dw=arVideo.videoWidth*sc, dh=arVideo.videoHeight*sc;
+        ctx.drawImage(arVideo,(c.width-dw)/2,(c.height-dh)/2,dw,dh);
+      } else { const g=ctx.createLinearGradient(0,0,0,c.height); g.addColorStop(0,'#182234'); g.addColorStop(1,'#3b2e1e'); ctx.fillStyle=g; ctx.fillRect(0,0,c.width,c.height); }
+      ctx.drawImage(arGlCanvas,0,0);
+      ctx.fillStyle='rgba(10,16,28,0.78)'; ctx.fillRect(16,c.height-54,440,38);
+      ctx.fillStyle='#fbbf24'; ctx.font='bold 18px "Segoe UI", Arial, sans-serif';
+      ctx.fillText(`BẢO TÀNG SỐ ĐIỆN BIÊN PHỦ • ${getArtifact(ar.item).name}`, 28, c.height-29);
+      const a=document.createElement('a'); a.download=`AR_DienBienPhu_${ar.item}.png`; a.href=c.toDataURL('image/png'); a.click();
+    });
+
+    // =========================================================================
+    // 9. MAIN ANIMATION LOOP (MUSEUM + STUDIO + AR)
+    // =========================================================================
+    let prevT = performance.now();
+    function tick(now) {
+      const dt = Math.min((now - prevT) / 1000, 0.05);
+      prevT = now;
+      const timeSec = now / 1000;
+
+      const updateRec = (v, vel, maxR) => {
+        v += vel*dt; if (v>maxR){v=maxR;vel=0;}
+        vel += (-14*v - 6.5*vel)*dt; if (v<0){v=0;vel=0;}
+        return [v, vel];
+      };
+
+      // ---- 1. 3D WALKABLE MUSEUM ----
+      if (activeView === 'museum' && musR) {
+        // Smooth teleport glide
+        if (player.target) {
+          const k = 1 - Math.exp(-dt * 6.5);
+          player.x += (player.target.x - player.x) * k;
+          player.z += (player.target.z - player.z) * k;
+          let dyaw = player.target.yaw - player.yaw;
+          while (dyaw > Math.PI) dyaw -= Math.PI * 2;
+          while (dyaw < -Math.PI) dyaw += Math.PI * 2;
+          player.yaw += dyaw * k;
+          player.pitch += (player.target.pitch - player.pitch) * k;
+          if (Math.hypot(player.target.x - player.x, player.target.z - player.z) < 0.05 && Math.abs(dyaw) < 0.02) {
+            player.target = null;
+          }
+        } else {
+          // Keyboard / D-pad movement
+          const fwd = (keys.w || keys.up || dpadState.fwd ? 1 : 0) - (keys.s || keys.down || dpadState.back ? 1 : 0);
+          const strafe = (keys.d || keys.right || dpadState.right ? 1 : 0) - (keys.a || keys.left || dpadState.left ? 1 : 0);
+          if (fwd !== 0 || strafe !== 0) {
+            const spd = 4.6 * dt;
+            const fx = Math.sin(player.yaw), fz = Math.cos(player.yaw);
+            const rx = -Math.cos(player.yaw), rz = Math.sin(player.yaw);
+            const len = Math.hypot(fwd, strafe) || 1;
+            const dx = (fx * fwd + rx * strafe) / len * spd;
+            const dz = (fz * fwd + rz * strafe) / len * spd;
+            if (isWalkable(player.x + dx, player.z)) player.x += dx;
+            if (isWalkable(player.x, player.z + dz)) player.z += dz;
+            player.bob += dt * 10.5;
+          } else {
+            player.bob *= 0.9;
+          }
+        }
+
+        // Proximity detection to exhibits
+        let found = null;
+        for (const a of ARTIFACTS) {
+          if (Math.hypot(player.x - a.pos[0], player.z - a.pos[2]) < 6.4) { found = a; break; }
+        }
+        const dock = document.getElementById('exhibitDock');
+        if (found !== player.nearItem) {
+          player.nearItem = found;
+          if (found) {
+            document.getElementById('dockCode').textContent = found.code;
+            document.getElementById('dockName').textContent = found.name;
+            document.getElementById('dockDesc').textContent = found.shortDesc;
+            dock.classList.add('visible');
+          } else {
+            dock.classList.remove('visible');
+          }
+        }
+
+        const bobY = Math.sin(player.bob) * 0.04;
+        const eye = [player.x, player.y + bobY, player.z];
+        const look = [
+          eye[0] + Math.sin(player.yaw) * Math.cos(player.pitch),
+          eye[1] + Math.sin(player.pitch),
+          eye[2] + Math.cos(player.yaw) * Math.cos(player.pitch)
+        ];
+        const vp = m4Mul(m4Perspective(58 * Math.PI / 180, museumGlCanvas.width / (museumGlCanvas.height || 1), 0.1, 90), m4LookAt(eye, look, [0, 1, 0]));
+
+        const gl = musR.gl;
+        gl.clearColor(0.05, 0.08, 0.13, 1);
+        gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+        gl.enable(gl.DEPTH_TEST);
+        gl.enable(gl.BLEND);
+        gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+        gl.uniformMatrix4fv(musR.loc.uVP, false, vp);
+        gl.uniform3fv(musR.loc.uEye, eye);
+        gl.uniform1f(musR.loc.uFogOn, 1.0);
+
+        drawMuseumArchitecture(musR, timeSec);
+        drawMuseumHUD(vp);
+      }
+
+      // ---- 2. 3D STUDIO ----
+      if (activeView === 'studio' && studioR) {
+        if (st.targetCam) {
+          const k = 1 - Math.exp(-dt * 8);
+          for (const p of ['yaw','pitch','dist','tx','ty','tz']) st.cam[p] += (st.targetCam[p] - st.cam[p]) * k;
+          if (Math.abs(st.cam.yaw - st.targetCam.yaw) < 0.002 && Math.abs(st.cam.dist - st.targetCam.dist) < 0.01) st.targetCam = null;
+        }
+        if (st.autoSpin) st.cam.yaw += dt * 0.38;
+        if (st.autoFire && now - st.lastAuto > 2400) { st.lastAuto = now; fireStudio(); }
+
+        [st.r105, st.rv105] = updateRec(st.r105, st.rv105, 0.68);
+        [st.r155, st.rv155] = updateRec(st.r155, st.rv155, 0.92);
+        st.f105 = Math.max(0, st.f105 - dt * 8.5); st.f155 = Math.max(0, st.f155 - dt * 7.5);
+        st.shake = Math.max(0, st.shake - dt * 0.35);
+        for (let i=st.smokes.length-1;i>=0;i--) { const s=st.smokes[i]; s.x+=s.vx*dt; s.y+=s.vy*dt; s.z+=s.vz*dt; s.vx*=0.94; s.vy=s.vy*0.94+0.25*dt; s.vz*=0.94; s.r+=dt*0.55; s.life-=dt*0.65; if (s.life<=0) st.smokes.splice(i,1); }
+        for (let i=st.shells.length-1;i>=0;i--) { const sh=st.shells[i]; sh.x+=sh.vx*dt; sh.y+=sh.vy*dt; sh.z+=sh.vz*dt; sh.vy-=9.81*dt; sh.life-=dt; if (sh.life<=0||sh.y<0) st.shells.splice(i,1); }
+
+        const gl = studioR.gl, c = st.cam;
+        const eye = [c.tx+Math.sin(c.yaw)*Math.cos(c.pitch)*c.dist+(Math.random()-.5)*st.shake, c.ty+Math.sin(c.pitch)*c.dist+(Math.random()-.5)*st.shake, c.tz+Math.cos(c.yaw)*Math.cos(c.pitch)*c.dist];
+        const vp = m4Mul(m4Perspective(42*Math.PI/180, glCanvas.width/(glCanvas.height||1), 0.1, 120), m4LookAt(eye, [c.tx,c.ty,c.tz], [0,1,0]));
+
+        gl.clearColor(0.06, 0.09, 0.14, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+        gl.enable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
+        gl.uniformMatrix4fv(studioR.loc.uVP, false, vp); gl.uniform3fv(studioR.loc.uEye, eye); gl.uniform1f(studioR.loc.uFogOn, 1.0);
+
+        studioR.drawBox(m4Identity(), 0, -0.04, -0.4, 24, 0.08, 24, [0.10,0.13,0.17], 0.05);
+        for (let i=-8;i<=8;i++) {
+          const col = i===0?[0.22,0.36,0.32]:[0.16,0.22,0.30];
+          studioR.drawBox(m4Identity(), i, 0.006, 0, i===0?0.025:0.011, 0.004, 16, col, 0);
+          studioR.drawBox(m4Identity(), 0, 0.006, i, 16, 0.004, i===0?0.025:0.011, col, 0);
+        }
+
+        const labels = [];
+        const baseOpts = { elevDeg:st.elevDeg, travDeg:st.travDeg, trailOpen:st.trailOpen, explode:st.explode, showAmmo:st.showAmmo };
+        if (st.item==='m105') st.muz105 = studioR.drawArtillery105(m4Identity(), {...baseOpts, recoil:st.r105, flash:st.f105}, labels);
+        else if (st.item==='m155') st.muz155 = studioR.drawArtillery155(m4Identity(), {...baseOpts, recoil:st.r155, flash:st.f155}, labels);
+        else {
+          st.muz105 = studioR.drawArtillery105(m4Trans(-2.15,0,0), {...baseOpts, recoil:st.r105, flash:st.f105}, null);
+          st.muz155 = studioR.drawArtillery155(m4Trans( 2.15,0,0), {...baseOpts, recoil:st.r155, flash:st.f155}, null);
+          labels.push({text:'LỰU PHÁO 105mm (2,26 tấn)',pos:[-2.15,2.35,0.4]},{text:'TRỌNG PHÁO 155mm (5,80 tấn)',pos:[2.15,2.85,0.6]});
+        }
+        for (const s of st.smokes) studioR.drawMesh(studioR.MESH.sphere, m4Mul(m4Trans(s.x,s.y,s.z), m4Scale(s.r,s.r,s.r)), [0.55+0.3*s.life,0.54+0.3*s.life,0.52+0.3*s.life], 0, 0.1*s.life);
+        for (const sh of st.shells) studioR.drawMesh(studioR.MESH.sphere, m4Mul(m4Trans(sh.x,sh.y,sh.z), m4Scale(0.09*sh.scale,0.09*sh.scale,0.22*sh.scale)), [1,0.78,0.22], 0, 1.5);
+
+        const w = hudCanvas.width, h = hudCanvas.height, dpr = Math.min(window.devicePixelRatio||1, 2);
+        hudCtx.clearRect(0,0,w,h);
+        if (st.showTrajectory) {
+          for (const info of (st.item==='compare'?[st.muz105,st.muz155]:st.item==='m105'?[st.muz105]:[st.muz155])) {
+            const m=info.muzzleWorld, d=info.dirWorld, dl=Math.hypot(d[0],d[1],d[2])||1;
+            hudCtx.beginPath(); let ok=false;
+            for (let i=0;i<=24;i++) {
+              const t=i*0.06, px=m[0]+d[0]/dl*16*t, py=m[1]+d[1]/dl*16*t-4.9*t*t, pz=m[2]+d[2]/dl*16*t;
+              if (py<0) break;
+              const pr=project(vp,[px,py,pz],w,h); if (!pr) continue;
+              if (!ok) { hudCtx.moveTo(pr.x,pr.y); ok=true; } else hudCtx.lineTo(pr.x,pr.y);
+            }
+            hudCtx.setLineDash([6*dpr,5*dpr]); hudCtx.strokeStyle='rgba(245,158,11,0.8)'; hudCtx.lineWidth=2*dpr; hudCtx.stroke(); hudCtx.setLineDash([]);
+          }
+        }
+        if (st.showLabels) {
+          hudCtx.font = `600 ${11.5*dpr}px "Segoe UI", Arial, sans-serif`;
+          for (const it of labels) {
+            const pr = project(vp, it.pos, w, h); if (!pr||pr.x<10||pr.x>w-10||pr.y<10||pr.y>h-10) continue;
+            hudCtx.beginPath(); hudCtx.arc(pr.x,pr.y,4*dpr,0,Math.PI*2); hudCtx.fillStyle='#10b981'; hudCtx.fill();
+            const tw = hudCtx.measureText(it.text).width, lx=pr.x+10*dpr, ly=pr.y-22*dpr;
+            hudCtx.beginPath(); hudCtx.moveTo(pr.x,pr.y); hudCtx.lineTo(lx,ly+10*dpr); hudCtx.strokeStyle='rgba(16,185,129,0.75)'; hudCtx.lineWidth=1.2*dpr; hudCtx.stroke();
+            hudCtx.fillStyle='rgba(15,23,42,0.88)'; hudCtx.strokeStyle='rgba(56,189,248,0.55)';
+            hudCtx.beginPath(); hudCtx.roundRect(lx,ly,tw+14*dpr,20*dpr,4*dpr); hudCtx.fill(); hudCtx.stroke();
+            hudCtx.fillStyle='#f8fafc'; hudCtx.fillText(it.text, lx+7*dpr, ly+14*dpr);
+          }
+        }
+      }
+
+      // ---- 3. AR MODE ----
+      if (activeView === 'ar' && arR) {
+        [ar.recoil, ar.rvel] = updateRec(ar.recoil, ar.rvel, ar.item==='m155'?0.92:0.68);
+        ar.flash = Math.max(0, ar.flash - dt * 8.0);
+        for (let i=ar.smokes.length-1;i>=0;i--) { const s=ar.smokes[i]; s.x+=s.vx*dt; s.y+=s.vy*dt; s.z+=s.vz*dt; s.vx*=0.94; s.vy=s.vy*0.94+0.25*dt; s.vz*=0.94; s.r+=dt*0.5; s.life-=dt*0.75; if (s.life<=0) ar.smokes.splice(i,1); }
+        const gl = arR.gl, dist = (ar.item==='m155'?8.8:7.0)/ar.scale;
+        const eye = [Math.sin(ar.yaw)*Math.cos(ar.pitch)*dist, 0.9+Math.sin(ar.pitch)*dist, Math.cos(ar.yaw)*Math.cos(ar.pitch)*dist];
+        const vp = m4Mul(m4Perspective(45*Math.PI/180, arGlCanvas.width/(arGlCanvas.height||1), 0.1, 100), m4LookAt(eye, [0,0.85,-0.3], [0,1,0]));
+        gl.clearColor(0,0,0,0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+        gl.enable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+        gl.uniformMatrix4fv(arR.loc.uVP, false, vp); gl.uniform3fv(arR.loc.uEye, eye); gl.uniform1f(arR.loc.uFogOn, 0);
+        const rs = ar.item==='m155'?3.2:2.5;
+        arR.drawMesh(arR.MESH.ring, m4Mul(m4Trans(0,0.01,-0.5), m4Scale(rs,1,rs)), [0.22,0.74,0.97], 0, 0.65, 0.72);
+        arR.drawBox(m4Identity(), 0, 0.002, -0.5, rs*1.3, 0.004, rs*1.5, [0.02,0.03,0.05], 0, 0,0,0, 0, 0.32);
+        const opts = { elevDeg:ar.elevDeg, travDeg:0, trailOpen:1, explode:0, recoil:ar.recoil, flash:ar.flash, showAmmo:true };
+        ar.muz = ar.item==='m155' ? arR.drawArtillery155(m4Identity(), opts, null) : arR.drawArtillery105(m4Identity(), opts, null);
+        for (const s of ar.smokes) arR.drawMesh(arR.MESH.sphere, m4Mul(m4Trans(s.x,s.y,s.z), m4Scale(s.r,s.r,s.r)), [0.7,0.7,0.72], 0, 0.1, s.life*0.75);
+      }
+
+      requestAnimationFrame(tick);
+    }
+
+    // =========================================================================
+    // 10. KEYBOARD & BUTTON WIRING
+    // =========================================================================
+    window.addEventListener('resize', () => { if (activeView==='museum') resizeMuseum(); if (activeView==='studio') resizeStudio(); if (activeView==='ar') resizeAR(); });
+    const setKey = (e, down) => {
+      if (e.target.tagName === 'INPUT') return;
+      const k = e.key.toLowerCase();
+      if (k==='w') keys.w=down; if (k==='s') keys.s=down; if (k==='a') keys.a=down; if (k==='d') keys.d=down;
+      if (e.key==='ArrowUp') keys.up=down; if (e.key==='ArrowDown') keys.down=down;
+      if (e.key==='ArrowLeft') keys.left=down; if (e.key==='ArrowRight') keys.right=down;
+      if (down && (keys.w||keys.a||keys.s||keys.d||keys.up||keys.down||keys.left||keys.right)) player.target = null;
+      if (down && e.code==='Space') {
+        if (activeView==='studio') { e.preventDefault(); fireStudio(); }
+        if (activeView==='ar') { e.preventDefault(); fireAR(); }
+      }
+    };
+    window.addEventListener('keydown', e => setKey(e, true));
+    window.addEventListener('keyup', e => setKey(e, false));
+
+    // Museum quick teleport buttons
+    document.getElementById('navLobby').addEventListener('click', () => teleportTo(0, 8.8, Math.PI, -0.04));
+    document.getElementById('navVN').addEventListener('click', () => teleportTo(-10.2, 2.2, -2.04, -0.10));
+    document.getElementById('navFR').addEventListener('click', () => teleportTo(10.2, 2.2, 2.04, -0.10));
+    document.getElementById('navCompare').addEventListener('click', () => openStudio('compare'));
+    document.getElementById('navQR').addEventListener('click', () => openQRModal('museum'));
+
+    // Proximity Dock buttons
+    document.getElementById('btnDock3D').addEventListener('click', () => { if (player.nearItem) openStudio(player.nearItem.id); });
+    document.getElementById('btnDockAR').addEventListener('click', () => { if (player.nearItem) openQRModal(player.nearItem.id); });
+
+    // Studio buttons
+    document.getElementById('btnBackMuseum').addEventListener('click', () => switchView('museum'));
+    document.getElementById('btnStudioToAR').addEventListener('click', () => openQRModal(st.item==='compare'?'m105':st.item));
+    document.getElementById('btnFire').addEventListener('click', fireStudio);
+    document.getElementById('btnSpin').addEventListener('click', e => { st.autoSpin=!st.autoSpin; e.currentTarget.classList.toggle('active',st.autoSpin); });
+    document.getElementById('btnSound').addEventListener('click', e => { st.soundOn=!st.soundOn; e.currentTarget.classList.toggle('active',st.soundOn); e.currentTarget.textContent=st.soundOn?'🔊 Tiếng':'🔇 Tắt'; });
+    document.querySelectorAll('.studio-switch').forEach(b => b.addEventListener('click', () => openStudio(b.dataset.item)));
+    document.querySelectorAll('.preset-btn').forEach(b => b.addEventListener('click', () => {
+      document.querySelectorAll('.preset-btn').forEach(x=>x.classList.remove('active')); b.classList.add('active');
+      const p=PRESETS[b.dataset.preset], sc=st.item==='compare'?1.45:st.item==='m155'?1.24:1;
+      st.targetCam={...p, dist:p.dist*sc};
+    }));
+    document.getElementById('slElev').addEventListener('input', e => { st.elevDeg=+e.target.value; updateStudioUI(); });
+    document.getElementById('slTrav').addEventListener('input', e => { st.travDeg=+e.target.value; updateStudioUI(); });
+    document.getElementById('slTrail').addEventListener('input', e => { st.trailOpen=+e.target.value/100; updateStudioUI(); });
+    document.getElementById('slExplode').addEventListener('input', e => { st.explode=+e.target.value/100; updateStudioUI(); });
+    document.getElementById('btnResetCtrl').addEventListener('click', () => {
+      st.elevDeg=18; st.travDeg=0; st.trailOpen=1; st.explode=0;
+      document.getElementById('slElev').value=18; document.getElementById('slTrav').value=0;
+      document.getElementById('slTrail').value=100; document.getElementById('slExplode').value=0; updateStudioUI();
+    });
+    const bindTgl = (id, k) => document.getElementById(id).addEventListener('click', e => { st[k]=!st[k]; e.currentTarget.classList.toggle('active',st[k]); });
+    bindTgl('btnLabels','showLabels'); bindTgl('btnAmmo','showAmmo'); bindTgl('btnTrajectory','showTrajectory'); bindTgl('btnAutoFire','autoFire');
+
+    // AR buttons
+    document.getElementById('btnARBack').addEventListener('click', () => switchView('museum'));
+    document.getElementById('btnARTo3D').addEventListener('click', () => openStudio(ar.item));
+    document.getElementById('btnARFire').addEventListener('click', fireAR);
+    document.getElementById('btnARReset').addEventListener('click', () => {
+      ar.yaw=0.65; ar.pitch=0.34; ar.scale=1; ar.elevDeg=18;
+      document.getElementById('slARScale').value=100; document.getElementById('valARScale').textContent='100%';
+      document.getElementById('slARElev').value=18; document.getElementById('valARElev').textContent='+18°';
+    });
+    document.getElementById('btnARSwitchCam').addEventListener('click', () => { ar.facingMode=ar.facingMode==='environment'?'user':'environment'; startARCamera(); });
+    document.getElementById('btnAREnableDemo').addEventListener('click', () => {
+      arVideo.style.display='none'; arFallbackBg.style.display='block';
+      document.getElementById('arStatusBanner').style.display='none'; document.getElementById('arDot').style.background='#38bdf8';
+    });
+    document.getElementById('slARScale').addEventListener('input', e => { ar.scale=+e.target.value/100; document.getElementById('valARScale').textContent=`${e.target.value}%`; });
+    document.getElementById('slARElev').addEventListener('input', e => { ar.elevDeg=+e.target.value; document.getElementById('valARElev').textContent=`${ar.elevDeg>=0?'+':''}${ar.elevDeg}°`; });
+
+    // Bootstrap
+    resizeMuseum();
+    const params = new URLSearchParams(location.search);
+    if (params.get('mode') === 'ar') openAR(params.get('item') || 'm105');
+    else if (params.get('mode') === '3d') openStudio(params.get('item') || 'm105');
+
+    requestAnimationFrame(tick);
+  })();
+  </script>
+</body>
+</html>
